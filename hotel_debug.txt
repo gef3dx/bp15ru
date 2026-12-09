@@ -1,0 +1,21 @@
+--- MATCH ---
+abs=""><div aria-label="Объекты размещения" class="tabs" role="tablist"><button aria-controls="city-hotels" aria-selected="true" class="tab active" data-target="city-hotels" id="hotel-tab-0-0" role="tab" tabindex="0" type="button">Городские отели</button><button aria-controls="mountain-hotels" aria-selec
+
+--- MATCH ---
+list"><button aria-controls="city-hotels" aria-selected="true" class="tab active" data-target="city-hotels" id="hotel-tab-0-0" role="tab" tabindex="0" type="button">Городские отели</button><button aria-controls="mountain-hotels" aria-selected="false" class="tab" data-target="mountain-hotels" id="hotel-ta
+
+--- MATCH ---
+n aria-controls="city-hotels" aria-selected="true" class="tab active" data-target="city-hotels" id="hotel-tab-0-0" role="tab" tabindex="0" type="button">Городские отели</button><button aria-controls="mountain-hotels" aria-selected="false" class="tab" data-target="mountain-hotels" id="hotel-tab-0-1" role=
+
+--- MATCH ---
+-0-0" role="tab" tabindex="0" type="button">Городские отели</button><button aria-controls="mountain-hotels" aria-selected="false" class="tab" data-target="mountain-hotels" id="hotel-tab-0-1" role="tab" tabindex="-1" type="button">Горные отели</button></div></div></div></section></main>
+<footer class="foo
+
+--- MATCH ---
+ton><button aria-controls="mountain-hotels" aria-selected="false" class="tab" data-target="mountain-hotels" id="hotel-tab-0-1" role="tab" tabindex="-1" type="button">Горные отели</button></div></div></div></section></main>
+<footer class="footer"><div class="container"><div class="footer-top"><div><img al
+
+--- MATCH ---
+aria-controls="mountain-hotels" aria-selected="false" class="tab" data-target="mountain-hotels" id="hotel-tab-0-1" role="tab" tabindex="-1" type="button">Горные отели</button></div></div></div></section></main>
+<footer class="footer"><div class="container"><div class="footer-top"><div><img alt="БЮРО путе
+

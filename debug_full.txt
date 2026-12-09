@@ -1,0 +1,10 @@
+kind=atlas, eyebrow=Схема маршрутов
+kind=hotels, eyebrow=Объекты размещения
+--- FULL CONTENT CHECK ---
+atlas: True
+hotels section kind: True
+city-hotels tab: True
+mountain-hotels tab: True
+grid-4: True
+hotel-card: False
+Парк Отель: False

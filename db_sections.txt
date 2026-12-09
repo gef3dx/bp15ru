@@ -1,0 +1,14 @@
+Home page sections:
+  Section: kind=features, eyebrow=DMC & MICE, heading=Надежный локальный партнер в Осетии., order=1
+    Feature: Логистика (order=0)
+    Feature: Координация (order=1)
+    Feature: Деловая часть (order=2)
+    Feature: Впечатления (order=3)
+  Section: kind=features, eyebrow=Гастрономия, heading=Кухня как способ понять дом., order=2
+    Feature: Кухня как способ понять дом. (order=0)
+  Section: kind=atlas, eyebrow=Схема маршрутов, heading=, order=3
+    RouteNode: Владикавказ key=vlad x=90 y=405
+    RouteNode: Алагир key=alagir x=172 y=325
+    RouteNode: Цей key=tsey x=245 y=300
+    RouteNode: Фиагдон key=fiag x=370 y=230
+    RouteNode: Куртатинское ущелье key=kurt x=490 y=180

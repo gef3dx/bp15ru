@@ -1,0 +1,5 @@
+Status: 200
+Has Парк Отель: True
+Has Горный отель: True
+Has hotel-card: True
+Length: 10399

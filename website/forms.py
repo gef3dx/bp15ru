@@ -4,6 +4,7 @@ from django import forms
 from django.core import signing
 from .constants import CONTACT_FORMATS, FORM_NAMES, PAGE_PATHS, TOKEN_MAX_AGE, TOKEN_SALT, TRIP_FORMATS
 
+
 class InquiryForm(forms.Form):
     form_name = forms.ChoiceField(choices=[(v, v) for v in FORM_NAMES], widget=forms.HiddenInput)
     source_page = forms.ChoiceField(choices=[(v, v) for v in PAGE_PATHS], widget=forms.HiddenInput)
@@ -13,11 +14,16 @@ class InquiryForm(forms.Form):
     name = forms.CharField(label="Имя", max_length=120, widget=forms.TextInput(attrs={"autocomplete": "name"}))
     phone = forms.CharField(label="Телефон", max_length=32, widget=forms.TextInput(attrs={"type": "tel", "autocomplete": "tel"}))
     email = forms.EmailField(label="E-mail", max_length=254, required=False)
-    format = forms.ChoiceField(label="Формат", choices=[(v, v) for v in dict.fromkeys(TRIP_FORMATS + CONTACT_FORMATS)])
+    format = forms.ChoiceField(label="Формат", choices=[])
     dates = forms.CharField(label="Даты", max_length=120, required=False)
     guests = forms.IntegerField(label="Количество человек", min_value=1, max_value=10000, required=False)
     comment = forms.CharField(label="Комментарий", max_length=4000, required=False, widget=forms.Textarea)
     consent = forms.BooleanField(label="Согласен(на) на обработку данных для ответа на запрос.", required=True)
+
+    def __init__(self, *args, format_choices=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if format_choices is not None:
+            self.fields["format"].choices = format_choices
 
     def clean_phone(self):
         value = self.cleaned_data["phone"].strip()

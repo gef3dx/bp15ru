@@ -35,6 +35,7 @@ INSTALLED_APPS = [
     "django.contrib.admin", "django.contrib.auth", "django.contrib.contenttypes",
     "django.contrib.sessions", "django.contrib.messages", "django.contrib.staticfiles",
     "website.apps.WebsiteConfig",
+    "dashboard.apps.DashboardConfig",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
@@ -55,6 +56,7 @@ TEMPLATES = [{
         "django.contrib.auth.context_processors.auth",
         "django.contrib.messages.context_processors.messages",
         "website.context_processors.site_context",
+        "dashboard.context_processors.site_context",
     ]},
 }]
 WSGI_APPLICATION = "config.wsgi.application"

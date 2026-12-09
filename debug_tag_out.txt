@@ -1,0 +1,10 @@
+Section: ossetia · Отели
+Result: {'city': [<Hotel: Парк Отель Владикавказ>, <Hotel: Отель Владикавказ>], 'mountain': [<Hotel: Горный отель>, <Hotel: База отдыха>]}
+  city: 2 hotels
+    Парк Отель Владикавказ - city
+    Отель Владикавказ - city
+  mountain: 2 hotels
+    Горный отель - mountain
+    База отдыха - mountain
+--- CONTENT SNIPPET ---
+ction-head reveal"><div><div class="eyebrow">Схема маршрутов</div><h2></h2></div><p></p></div><div data-tabs=""><div aria-label="Объекты размещения" class="tabs" role="tablist"><button aria-controls="city-hotels" aria-selected="true" class="tab active" data-target="city-hotels" id="hotel-tab-0-0" role="tab" tabindex="0" type="button">Городские отели</button><button aria-controls="mountain-hotels" aria-selected="false" class="tab" data-target="mountain-hotels" id="hotel-tab-0-1" role="tab" tabindex="-1" type="button">Горные отели</button></div><div aria-labelledby="hotel-tab-0-0" class="tab-panel active" id="city-hotels" role="tabpanel"><div class="grid-4"></div></div><div aria-labelledby="ho
