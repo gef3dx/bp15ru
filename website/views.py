@@ -7,7 +7,7 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
-from .constants import PAGE_PATHS
+from .constants import PAGE_PATHS, PRIVACY_PATH
 from .forms import InquiryForm
 from .services import RateLimitExceeded, SubmissionConflict, notify_inquiry, save_inquiry, take_rate_slot
 
@@ -33,6 +33,13 @@ def success(request):
 @never_cache
 def health(request):
     return JsonResponse({"ok": True, "status": "ok"})
+
+@require_http_methods(["GET", "HEAD"])
+@never_cache
+def privacy(request):
+    return render(request, "website/privacy.html", {
+        "page_name": "privacy", "source_page": "/", "modal_number": 1,
+    })
 
 def error_response(request, message, *, status=400, form=None):
     if wants_json(request):
@@ -94,7 +101,8 @@ def robots(request):
 
 @require_GET
 def sitemap(request):
-    return render(request, "website/sitemap.xml", {"paths": PAGE_PATHS, "site_url": settings.SITE_URL}, content_type="application/xml")
+    paths = (*PAGE_PATHS, PRIVACY_PATH)
+    return render(request, "website/sitemap.xml", {"paths": paths, "site_url": settings.SITE_URL}, content_type="application/xml")
 
 def not_found(request, exception=None):
     return render(request, "404.html", status=404)

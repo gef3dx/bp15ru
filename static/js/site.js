@@ -30,6 +30,18 @@
   $$('[data-menu]').forEach(button=>button.addEventListener('click',()=>overlay===menu?closeOverlay():openOverlay(menu,button)));
   $$('.mobile-menu a').forEach(link=>link.addEventListener('click',()=>closeOverlay(false)));
   window.matchMedia('(min-width:1281px)').addEventListener('change',event=>{if(event.matches&&overlay===menu)closeOverlay();});
+  // Cookie notice: show once until the visitor accepts it.
+  const cookieNotice=$('#cookie-notice');
+  if(cookieNotice){
+   const cookieKey='buro_cookie_consent';
+   let cookieAccepted=false;
+   try{cookieAccepted=window.localStorage.getItem(cookieKey)==='1';}catch(error){}
+   if(!cookieAccepted)cookieNotice.hidden=false;
+   $('[data-cookie-accept]',cookieNotice)?.addEventListener('click',()=>{
+    try{window.localStorage.setItem(cookieKey,'1');}catch(error){}
+    cookieNotice.hidden=true;
+   });
+  }
   $$('[data-open-form]').forEach(button=>button.addEventListener('click',event=>{
    event.preventDefault();
    const form=$('form',modal);
@@ -99,16 +111,26 @@
    let count=0;programs.forEach(card=>{const show=filter.dataset.filter==='all'||card.dataset.categories.split(' ').includes(filter.dataset.filter);card.hidden=!show;if(show)count++;});
    if(grid)grid.dataset.visibleCount=String(count);
   }));
-  // Django forms: CSRF, server validation and explicit confirmation after DB save.
+  // Django forms: CSRF, consent checkbox, server validation and explicit confirmation after DB save.
   $$('form[data-django-form]').forEach(form=>{
    const phone=$('[name="phone"]',form),name=$('[name="name"]',form);
+   const consent=$('[name="consent"]',form),submitButton=$('button[type="submit"]',form);
+   const syncConsent=()=>{
+    if(!consent||!submitButton)return;
+    const allowed=consent.checked;
+    submitButton.disabled=!allowed;
+    submitButton.setAttribute('aria-disabled',String(!allowed));
+   };
+   consent?.addEventListener('change',syncConsent);syncConsent();
    const validate=()=>{
     if(phone){const digits=phone.value.replace(/\D/g,'');phone.setCustomValidity(digits.length>=7&&digits.length<=15?'':'Укажите телефон с кодом города или страны.');}
     if(name)name.setCustomValidity(name.value.trim().length?'':'Укажите Ваше имя.');
    };
    phone?.addEventListener('input',()=>phone.setCustomValidity(''));name?.addEventListener('input',()=>name.setCustomValidity(''));
    form.addEventListener('submit',async event=>{
-    event.preventDefault();validate();if(!form.reportValidity())return;
+    event.preventDefault();validate();
+    if(consent&&!consent.checked){consent.reportValidity();syncConsent();return;}
+    if(!form.reportValidity())return;
     const button=$('button[type="submit"]',form),status=$('.form-status',form);if(!button||button.disabled)return;
     const original=button.innerHTML;button.disabled=true;button.textContent='Отправляем…';form.setAttribute('aria-busy','true');
     if(status){status.hidden=true;status.textContent='';}
@@ -129,7 +151,7 @@
      window.location.assign(destination.href);
     }catch(error){
      if(status){status.textContent=errorText;status.hidden=false;}
-     button.disabled=false;button.innerHTML=original;
+     button.disabled=false;button.innerHTML=original;syncConsent();
     }finally{clearTimeout(timeout);form.removeAttribute('aria-busy');}
    });
   });

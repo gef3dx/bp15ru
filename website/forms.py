@@ -17,7 +17,7 @@ class InquiryForm(forms.Form):
     dates = forms.CharField(label="Даты", max_length=120, required=False)
     guests = forms.IntegerField(label="Количество человек", min_value=1, max_value=10000, required=False)
     comment = forms.CharField(label="Комментарий", max_length=4000, required=False, widget=forms.Textarea)
-    consent = forms.BooleanField(label="Согласен(на) на обработку данных для ответа на запрос.", required=True)
+    consent = forms.BooleanField(label="Согласен(на) на обработку персональных данных", required=True)
 
     def clean_phone(self):
         value = self.cleaned_data["phone"].strip()
@@ -48,7 +48,7 @@ class InquiryForm(forms.Form):
     def clean_consent(self):
         value = self.cleaned_data["consent"]
         if self.data.get("consent") not in {"yes", "on", "true", True}:
-            raise forms.ValidationError("Подтвердите согласие на обработку запроса.")
+            raise forms.ValidationError("Подтвердите согласие на обработку персональных данных.")
         return value
 
     def clean(self):

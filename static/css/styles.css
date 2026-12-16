@@ -296,3 +296,16 @@
   .trust-item--guests .metric-value{font-size:28px}
   .trust-label{font-size:9px;line-height:1.25;margin-top:7px}
 }
+
+
+/* Cookie notice and personal-data consent */
+.btn:disabled,.btn[disabled]{opacity:.48;cursor:not-allowed;transform:none;box-shadow:none}
+.consent a{color:var(--blue);text-decoration:underline;text-underline-offset:2px}
+.cookie-notice{position:fixed;z-index:1300;right:24px;bottom:24px;width:min(430px,calc(100vw - 32px));padding:20px 22px;border-radius:20px;background:#fff;color:var(--ink);border:1px solid rgba(22,34,43,.1);box-shadow:0 24px 70px rgba(22,34,43,.22);display:flex;flex-direction:column;gap:14px}
+.cookie-notice[hidden]{display:none}
+.cookie-notice strong{display:block;font-size:14px;margin-bottom:6px}
+.cookie-notice p{margin:0;font-size:12px;line-height:1.55;color:#5f6a72}
+.cookie-notice a{color:var(--blue);text-decoration:underline;text-underline-offset:2px}
+.cookie-notice-actions{display:flex;justify-content:flex-end}
+.cookie-notice .btn{min-height:40px;padding:0 20px;font-size:11px}
+@media(max-width:720px){.cookie-notice{right:16px;bottom:16px;left:16px;width:auto;padding:18px}}

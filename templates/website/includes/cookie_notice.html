@@ -1,0 +1,10 @@
+{% load static %}
+<div class="cookie-notice" id="cookie-notice" role="dialog" aria-live="polite" aria-label="Сообщение о файлах cookie" hidden>
+  <div class="cookie-notice-text">
+    <strong>Мы используем файлы cookie</strong>
+    <p>Cookie помогают сайту работать корректно и делают его удобнее. Используя сайт, вы соглашаетесь с <a href="{% url 'website:privacy' %}">Политикой обработки персональных данных</a>.</p>
+  </div>
+  <div class="cookie-notice-actions">
+    <button class="btn" type="button" data-cookie-accept>Принять</button>
+  </div>
+</div>

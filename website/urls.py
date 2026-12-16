@@ -10,6 +10,8 @@ urlpatterns = [
     path("success.html", views.success, name="success"),
     path("success/", RedirectView.as_view(pattern_name="website:success", permanent=True)),
     path("health", views.health, name="health"),
+    path("privacy/", views.privacy, name="privacy"),
+    path("privacy/index.html", RedirectView.as_view(pattern_name="website:privacy", permanent=True)),
     path("robots.txt", views.robots, name="robots"),
     path("sitemap.xml", views.sitemap, name="sitemap"),
 ]

@@ -79,6 +79,32 @@ class PagesTests(SimpleTestCase):
     def test_submit_get_not_allowed(self):
         self.assertEqual(self.client.get(reverse("website:inquiry_submit")).status_code, 405)
 
+    def test_privacy_page_and_cookie_notice(self):
+        response = self.client.get("/privacy/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Политика обработки персональных данных")
+        self.assertContains(response, "cookie")
+        self.assertContains(response, "info@bp15.ru")
+
+        home = self.client.get("/")
+        self.assertContains(home, 'id="cookie-notice"')
+        self.assertContains(home, 'data-cookie-accept')
+        self.assertContains(home, 'href="/privacy/"')
+
+    def test_request_forms_are_enabled_with_personal_data_consent(self):
+        home = self.client.get("/").content.decode()
+        self.assertIn('name="trip-request"', home)
+        self.assertNotIn("<!--<div aria-hidden=\"true\" aria-labelledby=\"request-title\"", home)
+        self.assertIn('data-consent-submit', home)
+        self.assertIn("Политикой обработки персональных данных", home)
+        self.assertIn('href="/privacy/"', home)
+
+        contacts = self.client.get("/contacts/").content.decode()
+        self.assertIn('name="contact-request"', contacts)
+        self.assertNotIn("<!--<form", contacts)
+        self.assertIn('data-consent-submit', contacts)
+        self.assertIn("Политикой обработки персональных данных", contacts)
+
 class InquiryTests(TestCase):
     def post(self, data=None, **kwargs):
         return self.client.post(reverse("website:inquiry_submit"), payload() if data is None else data, HTTP_ACCEPT="application/json", **kwargs)
