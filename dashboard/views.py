@@ -33,7 +33,6 @@ from .forms import (
     CardTypeForm,
     DashboardAuthenticationForm,
     DashboardPasswordChangeForm,
-    DashboardProfileForm,
     DashboardSetPasswordForm,
     DashboardUserCreateForm,
     DashboardUserEditForm,
@@ -1077,16 +1076,7 @@ def account_password(request):
     ))
 
 
-@dashboard_required
-def account_profile(request):
-    form = DashboardProfileForm(request.POST or None, instance=request.user)
-    if request.method == "POST" and form.is_valid():
-        form.save()
-        messages.success(request, "Личные данные сохранены.")
-        return redirect("dashboard:account_profile")
-    return render(request, "dashboard/account_profile.html", _ctx(
-        request, nav="account", form=form,
-    ))
+
 
 
 # ---------------------------------------------------------------------------

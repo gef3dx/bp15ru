@@ -299,6 +299,13 @@ _section(
     ("contact_step_card",), layout="timeline", theme="paper", required=True,
 )
 
+# --- Политика персональных данных -----------------------------------------
+_section(
+    "privacy_policy", "PrivacyPolicySection", "Политика · Текст документа", "privacy", False,
+    "Редактируемый текст страницы «Политика обработки персональных данных»: вводный блок и разделы документа.",
+    ("privacy_policy_card",), layout="list", theme="paper", required=True,
+)
+
 # --- Общая CTA, повторяется на всех страницах ------------------------------
 _section(
     "cta", "CtaSection", "Общая · Финальный CTA", None, True,
@@ -394,6 +401,8 @@ _card("contact_office_card", "ContactOfficeCard", "Офис", "contacts_office",
       "Адрес, подпись и ссылка на карту.")
 _card("contact_step_card", "ContactStepCard", "Шаг до поездки", "contacts_steps",
       "Номер, заголовок и текст шага.")
+_card("privacy_policy_card", "PrivacyPolicyCard", "Раздел политики", "privacy_policy",
+      "Заголовок раздела, текст и список пунктов страницы политики персональных данных.")
 
 
 # ---------------------------------------------------------------------------
@@ -574,6 +583,11 @@ CARD_FORM_LAYOUT: dict[str, tuple[tuple[str, tuple[str, ...]], ...]] = {
     ),
     "contact_step_card": (
         ("Шаг до поездки", ("value", "title", "text")),
+        _LAYOUT_PUBLISH,
+    ),
+    "privacy_policy_card": (
+        ("Раздел политики", ("title", "text")),
+        ("Список пунктов", ("bullets",)),
         _LAYOUT_PUBLISH,
     ),
 }

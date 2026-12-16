@@ -26,9 +26,9 @@ python manage.py runserver
 
 | Сущность | Кол-во |
 | --- | --- |
-| Page | 7 (`/`, `/bureau/`, `/ossetia/`, `/dmc-mice/`, `/programs/`, `/exclusive/`, `/contacts/`) |
-| Section всего | 40: 38 уникальных + 2 общие (`RouteMapSection`, `CtaSection`) |
-| Card | 152 |
+| Page | 8 (`/`, `/bureau/`, `/ossetia/`, `/dmc-mice/`, `/programs/`, `/exclusive/`, `/contacts/`, `/privacy/`) |
+| Section всего | 41: 39 уникальных + 2 общие (`RouteMapSection`, `CtaSection`) |
+| Card | 161 |
 | PageSection | 9: `CtaSection` на всех 7 страницах + `RouteMapSection` на главной и «Об Осетии» |
 
 Команда идемпотентна: повторный запуск обновляет записи на месте, сохраняет `id`, подчищает лишние карточки в засеянных секциях и выставляет статус `published` / видимость `true`. Все тексты, изображения, ссылки, порядок и SEO-поля соответствуют реальным шаблонам сайта. Для общей CTA базовый контент — главная страница, а заголовок, подзаголовок, кнопка и изображение переопределяются для каждой страницы через `PageSection.overrides`.
@@ -54,7 +54,7 @@ Section 1 ─── N Card        (card.section_id, отдельная табл�
 ### Section
 
 - Уникальная секция обязательно принадлежит одной странице (`page_id`) и имеет тип из registry (`section_type`).
-- Имена Django-моделей уникальных секций: `<Page>_<Section>` — `HomeHeroSection`, `BureauDynastySection`, `OssetiaHotelsSection`, `DmcPartnershipSection`, `ProgramsExamplesSection`, `ExclusiveQuoteSection`, `ContactsStepsSection` и т. д. (всего 38).
+- Имена Django-моделей уникальных секций: `<Page>_<Section>` — `HomeHeroSection`, `BureauDynastySection`, `OssetiaHotelsSection`, `DmcPartnershipSection`, `ProgramsExamplesSection`, `ExclusiveQuoteSection`, `ContactsStepsSection`, `PrivacyPolicySection` и т. д. (всего 39).
 - Общие (повторяемые) секции не принадлежат странице (`page_id = NULL`) и размещаются через `PageSection`: `RouteMapSection` и `CtaSection`.
 - Поля контента: `eyebrow`, `title`, `subtitle`, `description`, `cta_label/url`, `secondary_cta_label/url`, `image`/`image_path`/`image_alt`, `background_image`/`background_image_path`, `theme`, `layout`, `columns`, `anchor`, `display_settings`, `status`, `order`, `is_visible` + служебные поля.
 - `Section.clean()` не даёт создать уникальную секцию без страницы или с чужой страницей, запрещает дубликат типа на одной странице и запрещает общей секции иметь `page_id`.
@@ -69,7 +69,7 @@ Section 1 ─── N Card        (card.section_id, отдельная табл�
 ### Card
 
 - Карточки всегда хранятся отдельными строками таблицы `dashboard_card` со ссылкой `section_id` и не являются JSON-массивом внутри Section.
-- Имена моделей карточек соответствуют секциям: `HomeHeroCard`, `HomeTrustCard`, `OssetiaHotelCard`, `ProgramExampleCard`, `ContactStepCard` и т. д. (35 типов).
+- Имена моделей карточек соответствуют секциям: `HomeHeroCard`, `HomeTrustCard`, `OssetiaHotelCard`, `ProgramExampleCard`, `ContactStepCard`, `PrivacyPolicyCard` и т. д. (36 типов).
 - Поля: `card_type`, `title`, `subtitle`, `text`, `eyebrow`, `image`/`image_path`/`image_alt`, `icon`, `value`, `label`, `price`/`price_note`, `link_label`/`link_url`, `group_label`, `duration`, `category`, `badge`, `note`, `bullets`, `tags`, `map_x`/`map_y`, `config`, `status`, `order`, `is_visible` + служебные поля.
 - `Card.clean()` проверяет, что тип карточки допустим для секции и ссылка начинается с `/`, `#`, `http://`, `https://`, `tel:` или `mailto:`.
 
@@ -77,8 +77,8 @@ Section 1 ─── N Card        (card.section_id, отдельная табл�
 
 Единый источник истины — `dashboard/content_schema.py`:
 
-- 40 описаний `SectionType` (код, имя модели, страница, repeatable, layout, theme, список типов карточек);
-- 35 описаний `CardType` (код, имя модели, секция, описание);
+- 41 описание `SectionType` (код, имя модели, страница, repeatable, layout, theme, список типов карточек);
+- 36 описаний `CardType` (код, имя модели, секция, описание);
 - `preview_group` / `preview_template` определяют, какой шаблон превью использовать (`hero`, `editorial`, `grid`, `dual`, `route`, `timeline`, `list`, `quote`, `form`, `cta`);
 - в `dashboard/models.py` из registry генерируются Django proxy-модели с требуемыми именами (`HomeHeroSection`, `HomeHeroCard`, …), менеджеры которых фильтруют по `section_type` / `card_type`. Хранение остаётся нормализованным: таблицы `dashboard_section`, `dashboard_card`, `dashboard_pagesection`, `dashboard_page`, `dashboard_mediaasset`.
 
@@ -124,7 +124,6 @@ Section 1 ─── N Card        (card.section_id, отдельная табл�
 | Редактирование пользователя | `/dashboard/users/<user_id>/edit/` | Изменение данных, роли и активности |
 | Смена пароля пользователя | `/dashboard/users/<user_id>/password/` | Администратор задаёт новый пароль без старого |
 | Удаление пользователя | `/dashboard/users/<user_id>/delete/` | Подтверждение удаления (нельзя удалить себя, последнего администратора или суперпользователя не-суперпользователем) |
-| Личные данные | `/dashboard/account/profile/` | Все роли могут изменить своё имя, фамилию и e-mail; логин и роль меняет администратор |
 | Смена своего пароля | `/dashboard/account/password/` | Доступно всем ролям: текущий пароль + новый пароль |
 | Вход | `/login/` | Кастомная страница входа (логин или e-mail), ссылка «Забыли пароль?» |
 | Восстановление пароля | `/password-reset/`, `/password-reset/done/`, `/reset/<uidb64>/<token>/`, `/reset/done/` | Запрос ссылки по e-mail и установка нового пароля |
@@ -164,6 +163,7 @@ Section 1 ─── N Card        (card.section_id, отдельная табл�
 - В превью принудительно видимы `.reveal` и все вкладки `.tab-panel`, чтобы контент был виден без публичного JS.
 - Скрытые/черновые страницы, секции, привязки и карточки не выбрасываются из превью: выводятся предупреждающие баннеры и метки `скрыта` / `draft` / `скрыта · draft`, чтобы редактор видел проблемные места.
 - Для общей секции в превью применяются `PageSection.overrides` выбранной страницы.
+- Страница «Политика конфиденциальности» (`/privacy/`) редактируется в Dashboard как обычная страница `privacy`: заголовок, вводный текст, дата редакции и разделы политики (`PrivacyPolicySection` + карточки `PrivacyPolicyCard`). На сайте выводятся только опубликованные и видимые разделы; если они ещё не опубликованы, используется встроенный текст по умолчанию.
 
 ## 6. Медиатека
 
@@ -262,7 +262,7 @@ curl -X POST /dashboard/api/pages/ \
 
 ## 8. Тесты
 
-Тесты Dashboard находятся в `dashboard/tests.py` (69 тестов), плюс 29 тестов публичного сайта (всего 98):
+Тесты Dashboard находятся в `dashboard/tests.py` (68 тестов), плюс 30 тестов публичного сайта (всего 98):
 
 ```bash
 python manage.py test dashboard --settings=config.test_settings

@@ -159,6 +159,12 @@
     <h3>{{ card.obj.title }}</h3>
     <p>{{ card.obj.text }}</p>
   </div>
+{% elif card.obj.card_type == 'privacy_policy_card' %}
+  <article class="pv-legal-card" data-pv-card-type="{{ card.obj.card_type }}" data-pv-state="{% if not card.is_visible %}hidden {% endif %}{% if card.status == 'draft' %}draft{% endif %}">
+    <h2 style="font-size:clamp(22px,2.6vw,32px);margin:30px 0 12px">{{ card.obj.title }}</h2>
+    {% if card.obj.text %}<div class="muted">{{ card.obj.text|linebreaks }}</div>{% endif %}
+    {% if card.bullets %}<ul style="padding-left:22px;margin:12px 0 0;display:grid;gap:7px">{% for item in card.bullets %}<li>{{ item }}</li>{% endfor %}</ul>{% endif %}
+  </article>
 {% elif card.obj.card_type == 'route_map_point_card' %}
   <div class="atlas-item{% if first %} active{% endif %}" data-pv-card-type="{{ card.obj.card_type }}" data-pv-state="{% if not card.is_visible %}hidden {% endif %}{% if card.status == 'draft' %}draft{% endif %}">
     <span class="atlas-number">{{ card.obj.value }}</span>

@@ -1,4 +1,23 @@
-{% with e=section.effective %}
+{% with e=section.effective t=section.obj.section_type %}
+{% if t == 'privacy_policy' %}
+  <section class="section" {% if e.anchor %}id="{{ e.anchor }}"{% endif %}>
+    <div class="container" style="max-width:880px">
+      {% if e.eyebrow %}<div class="eyebrow">{{ e.eyebrow }}</div>{% endif %}
+      <h1 style="font-size:clamp(38px,5vw,64px);margin-bottom:22px">{{ e.title }}</h1>
+      {% if e.subtitle %}<p class="lead" style="margin-bottom:20px">{{ e.subtitle }}</p>{% endif %}
+      {% for card in section.cards %}
+        <article data-pv-card-type="{{ card.obj.card_type }}" data-pv-state="{% if not card.is_visible %}hidden {% endif %}{% if card.status == 'draft' %}draft{% endif %}">
+          <h2 style="font-size:clamp(22px,2.6vw,32px);margin:36px 0 14px">{{ card.obj.title }}</h2>
+          {% if card.obj.text %}<div class="muted">{{ card.obj.text|linebreaks }}</div>{% endif %}
+          {% if card.bullets %}<ul style="padding-left:22px;margin:12px 0 0;display:grid;gap:7px">{% for item in card.bullets %}<li>{{ item }}</li>{% endfor %}</ul>{% endif %}
+        </article>
+      {% empty %}
+        <div class="pv-empty">В секции пока нет разделов политики.</div>
+      {% endfor %}
+      {% if e.description %}<div class="small muted" style="margin-top:28px;padding-top:18px;border-top:1px solid #dcd8ce">{{ e.description }}</div>{% endif %}
+    </div>
+  </section>
+{% else %}
 <section class="section stone" {% if e.anchor %}id="{{ e.anchor }}"{% endif %}>
   <div class="container">
     <div class="section-head reveal">
@@ -16,4 +35,5 @@
     {% endif %}
   </div>
 </section>
+{% endif %}
 {% endwith %}

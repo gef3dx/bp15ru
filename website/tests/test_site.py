@@ -105,6 +105,46 @@ class PagesTests(SimpleTestCase):
         self.assertIn('data-consent-submit', contacts)
         self.assertIn("Политикой обработки персональных данных", contacts)
 
+class PrivacyPageContentTests(TestCase):
+    def test_privacy_page_uses_published_dashboard_content(self):
+        from dashboard.models import Card, Page, Section, Status
+
+        page = Page.objects.create(
+            title="Политика конфиденциальности", slug="privacy", path="/privacy/",
+            status=Status.PUBLISHED, is_visible=True,
+            seo_title="SEO", seo_description="Описание",
+        )
+        section = Section.objects.create(
+            page=page, section_type="privacy_policy",
+            title="Редактируемая политика", subtitle="Подзаголовок из Dashboard",
+            description="Редакция от сегодня",
+            status=Status.PUBLISHED, is_visible=True,
+        )
+        Card.objects.create(
+            section=section, card_type="privacy_policy_card",
+            title="1. Тестовый раздел", text="Текст из Dashboard.",
+            bullets="Пункт один\nПункт два", status=Status.PUBLISHED, is_visible=True,
+        )
+        response = self.client.get("/privacy/")
+        self.assertEqual(response.status_code, 200)
+        html = response.content.decode()
+        self.assertIn("Редактируемая политика", html)
+        self.assertIn("Подзаголовок из Dashboard", html)
+        self.assertIn("1. Тестовый раздел", html)
+        self.assertIn("Текст из Dashboard.", html)
+        self.assertIn("Пункт два", html)
+        self.assertIn("Редакция от сегодня", html)
+
+        # Draft content is not shown publicly; the default policy is used.
+        section.status = Status.DRAFT
+        section.save(update_fields=["status"])
+        response = self.client.get("/privacy/")
+        self.assertEqual(response.status_code, 200)
+        html = response.content.decode()
+        self.assertIn("Политика обработки персональных данных", html)
+        self.assertNotIn("Редактируемая политика", html)
+
+
 class InquiryTests(TestCase):
     def post(self, data=None, **kwargs):
         return self.client.post(reverse("website:inquiry_submit"), payload() if data is None else data, HTTP_ACCEPT="application/json", **kwargs)

@@ -51,7 +51,6 @@
         {{ dashboard_role_label }}
         <span class="dash-role">{{ dashboard_role|default:"нет роли" }}</span>
         <div class="dash-user-actions">
-          <a href="{% url 'dashboard:account_profile' %}">Личные данные</a>
           <a href="{% url 'dashboard:account_password' %}">Сменить пароль</a>
           <form method="post" action="{% url 'logout' %}">
             {% csrf_token %}

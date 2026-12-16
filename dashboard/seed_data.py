@@ -8,6 +8,7 @@ pages of bp15.ru.  The data is intentionally kept declarative so the
 from __future__ import annotations
 
 from .content_schema import get_section_type
+from website.privacy_content import PRIVACY_CARDS, PRIVACY_META
 
 # ---------------------------------------------------------------------------
 # Pages
@@ -90,6 +91,17 @@ PAGES = [
         "seo_title": "Контакты — БЮРО путешествий",
         "seo_description": "Связаться с БЮРО путешествий во Владикавказе и запросить программу по Осетии.",
         "og_image_path": "images/hero-contacts.13f3e5212f.webp",
+    },
+    {
+        "title": "Политика конфиденциальности",
+        "slug": "privacy",
+        "path": "/privacy/",
+        "nav_label": "Политика конфиденциальности",
+        "order": 7,
+        "description": "Политика обработки персональных данных и использования cookie на сайте bp15.ru.",
+        "seo_title": "Политика обработки персональных данных — БЮРО путешествий",
+        "seo_description": "Политика обработки персональных данных и использования cookie на сайте bp15.ru.",
+        "og_image_path": "",
     },
 ]
 
@@ -803,6 +815,24 @@ SECTIONS = [
             {"card_type": "contact_step_card", "value": "03", "title": "Подготовим предложение", "text": "Маршрут, сервис и бюджет."},
             {"card_type": "contact_step_card", "value": "04", "title": "Согласуем детали", "text": "Фиксируем программу и сценарий."},
             {"card_type": "contact_step_card", "value": "05", "title": "Организуем поездку", "text": "Встречаем, сопровождаем, отвечаем."},
+        ],
+    },
+
+    # --- Политика обработки персональных данных ---------------------------
+    {
+        "page_slug": "privacy", "section_type": "privacy_policy", "order": 0,
+        "eyebrow": PRIVACY_META["eyebrow"],
+        "title": PRIVACY_META["title"],
+        "subtitle": PRIVACY_META["subtitle"],
+        "description": PRIVACY_META["description"],
+        "cards": [
+            {
+                "card_type": "privacy_policy_card",
+                "title": item["title"],
+                "text": item.get("text", ""),
+                "bullets": "\n".join(item.get("bullets", [])),
+            }
+            for item in PRIVACY_CARDS
         ],
     },
 ]

@@ -175,8 +175,8 @@ class SchemaConstraintTests(TestCase):
             card.full_clean()
 
     def test_named_proxy_models_and_managers(self):
-        self.assertEqual(len(section_model_names()), 40)
-        self.assertEqual(len(card_model_names()), 35)
+        self.assertEqual(len(section_model_names()), 41)
+        self.assertEqual(len(card_model_names()), 36)
         hero = HomeHeroSection.objects.create(page=self.page, title="Hero")
         self.assertEqual(hero.section_type, "home_hero")
         self.assertIn(hero.pk, HomeHeroSection.objects.values_list("pk", flat=True))
@@ -449,7 +449,7 @@ class ApiCrudTests(JsonApiMixin, TestCase):
         self.assertEqual(response.status_code, 200)
         payload = response.json()
         self.assertTrue(payload["ok"])
-        self.assertEqual(len(payload["data"]), 7)
+        self.assertEqual(len(payload["data"]), 8)
         first = payload["data"][0]
         for key in ("id", "title", "slug", "path", "seo", "status", "order", "created_at", "updated_at"):
             self.assertIn(key, first)
@@ -871,12 +871,12 @@ class MediaTests(JsonApiMixin, TestCase):
 class SeedTests(TestCase):
     def test_seed_is_idempotent_and_complete(self):
         out = seed_content()
-        self.assertIn("Pages: 7", out)
-        self.assertEqual(Page.objects.count(), 7)
-        self.assertEqual(Section.objects.count(), 40)
+        self.assertIn("Pages: 8", out)
+        self.assertEqual(Page.objects.count(), 8)
+        self.assertEqual(Section.objects.count(), 41)
         self.assertEqual(Section.objects.filter(is_repeatable=True).count(), 2)
-        self.assertEqual(Section.objects.filter(is_repeatable=False).count(), 38)
-        self.assertEqual(Card.objects.count(), 152)
+        self.assertEqual(Section.objects.filter(is_repeatable=False).count(), 39)
+        self.assertEqual(Card.objects.count(), 161)
         self.assertEqual(PageSection.objects.count(), 9)
 
         self.assertTrue(all(p.status == Status.PUBLISHED and p.is_visible for p in Page.objects.all()))
@@ -914,9 +914,9 @@ class SeedTests(TestCase):
         hero_card_ids = list(hero.cards.order_by("order").values_list("pk", flat=True))
         placement_ids = list(PageSection.objects.order_by("pk").values_list("pk", flat=True))
         seed_content()
-        self.assertEqual(Page.objects.count(), 7)
-        self.assertEqual(Section.objects.count(), 40)
-        self.assertEqual(Card.objects.count(), 152)
+        self.assertEqual(Page.objects.count(), 8)
+        self.assertEqual(Section.objects.count(), 41)
+        self.assertEqual(Card.objects.count(), 161)
         self.assertEqual(PageSection.objects.count(), 9)
         self.assertEqual(list(hero.cards.order_by("order").values_list("pk", flat=True)), hero_card_ids)
         self.assertEqual(list(PageSection.objects.order_by("pk").values_list("pk", flat=True)), placement_ids)
@@ -936,22 +936,22 @@ class SeedTests(TestCase):
         out = io.StringIO()
         call_command("seed_dashboard", reset=True, user="seed_admin", stdout=out)
         self.assertFalse(Page.objects.filter(pk=extra_page.pk).exists())
-        self.assertEqual(Page.objects.count(), 7)
-        self.assertEqual(Section.objects.count(), 40)
-        self.assertEqual(Card.objects.count(), 152)
+        self.assertEqual(Page.objects.count(), 8)
+        self.assertEqual(Section.objects.count(), 41)
+        self.assertEqual(Card.objects.count(), 161)
         self.assertEqual(Page.objects.get(slug="home").created_by, admin)
         self.assertEqual(Page.objects.get(slug="home").updated_by, admin)
         first_card = Card.objects.order_by("pk").first()
         self.assertEqual(first_card.created_by, admin)
         self.assertEqual(first_card.updated_by, admin)
-        self.assertIn("Done: 7 pages, 40 sections, 152 cards, 9 placements.", out.getvalue())
+        self.assertIn("Done: 8 pages, 41 sections, 161 cards, 9 placements.", out.getvalue())
 
     def test_seed_has_all_types_and_required_sections(self):
         seed_content()
         for page in Page.objects.all():
             self.assertTrue(page.seo_title)
             self.assertTrue(page.seo_description)
-            self.assertTrue(page.page_sections.exists(), page.slug)
+            self.assertTrue(page.sections.exists() or page.page_sections.exists(), page.slug)
         self.assertEqual(set(Section.objects.filter(is_repeatable=True).values_list("section_type", flat=True)), {"cta", "route_map"})
         self.assertTrue(SECTION_TYPES["cta"].repeatable)
         self.assertTrue(CARD_TYPES["home_hero_card"].section_code == "home_hero")
@@ -982,6 +982,7 @@ class PreviewAndScreenTests(TestCase):
             "programs": ["Краткосрочные туры", "Осетия за 1 день", "Гастрономическая Осетия"],
             "exclusive": ["Эксклюзив.", "Хранители башен", "Локальные истории"],
             "contacts": ["Контакты.", "+7 (928) 938-40-04", "проспект Коста, 93", "Оставьте заявку"],
+            "privacy": ["Политика обработки персональных данных", "1. Общие положения", "9. Контакты оператора", "info@bp15.ru"],
         }
         for page in Page.objects.all():
             response = self.client.get(reverse("dashboard:preview_page", args=[page.id]))
@@ -991,7 +992,8 @@ class PreviewAndScreenTests(TestCase):
             for needle in expected[page.slug]:
                 self.assertIn(needle, html, f"{page.slug}: {needle}")
             self.assertIn("/assets/css/styles.css", html)
-            self.assertIn("final-cta", html)
+            if page.slug != "privacy":
+                self.assertIn("final-cta", html)
             self.assertIn('class="footer"', html)
 
     def test_all_section_and_card_previews_render(self):
@@ -1385,44 +1387,6 @@ class AuthAndUserManagementTests(TestCase):
         })
         self.assertEqual(response.status_code, 200)
         self.assertTrue(self.admin.is_active)
-
-    def test_current_user_personal_data_editing(self):
-        self.client.force_login(self.viewer)
-        response = self.client.get("/dashboard/account/profile/")
-        self.assertEqual(response.status_code, 200)
-        html = response.content.decode("utf-8")
-        self.assertIn("Личные данные", html)
-        self.assertIn('name="first_name"', html)
-        self.assertIn('name="last_name"', html)
-        self.assertIn('name="email"', html)
-
-        response = self.client.post("/dashboard/account/profile/", {
-            "first_name": "Виктор",
-            "last_name": "Наблюдатель",
-            "email": "viewer.new@example.com",
-        })
-        self.assertEqual(response.status_code, 302)
-        self.viewer.refresh_from_db()
-        self.assertEqual(self.viewer.first_name, "Виктор")
-        self.assertEqual(self.viewer.last_name, "Наблюдатель")
-        self.assertEqual(self.viewer.email, "viewer.new@example.com")
-        self.assertEqual(self.viewer.username, "viewer1")
-
-        # Sidebar greets the user with the updated name.
-        self.assertContains(self.client.get("/dashboard/pages/"), "Виктор Наблюдатель")
-
-        # Someone else's e-mail cannot be used; empty e-mail is rejected.
-        response = self.client.post("/dashboard/account/profile/", {
-            "first_name": "Виктор", "last_name": "Наблюдатель", "email": "admin1@example.com",
-        })
-        self.assertEqual(response.status_code, 200)
-        self.assertIn("Пользователь с таким e-mail уже существует", response.content.decode("utf-8"))
-        response = self.client.post("/dashboard/account/profile/", {
-            "first_name": "Виктор", "last_name": "Наблюдатель", "email": "",
-        })
-        self.assertEqual(response.status_code, 200)
-        self.viewer.refresh_from_db()
-        self.assertEqual(self.viewer.email, "viewer.new@example.com")
 
     def test_custom_password_reset_flow(self):
         self.client.post("/password-reset/", {"email": "unknown@example.com"})

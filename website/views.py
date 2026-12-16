@@ -1,4 +1,6 @@
 import logging
+from types import SimpleNamespace
+
 from django.conf import settings
 from django.core.exceptions import RequestDataTooBig, TooManyFieldsSent
 from django.db import DatabaseError
@@ -34,11 +36,67 @@ def success(request):
 def health(request):
     return JsonResponse({"ok": True, "status": "ok"})
 
+def _privacy_fallback():
+    from .privacy_content import PRIVACY_CARDS, PRIVACY_META
+    section = SimpleNamespace(
+        eyebrow=PRIVACY_META["eyebrow"],
+        title=PRIVACY_META["title"],
+        subtitle=PRIVACY_META["subtitle"],
+        description=PRIVACY_META["description"],
+    )
+    cards = [
+        SimpleNamespace(
+            title=item["title"],
+            text=item.get("text", ""),
+            bullet_list=item.get("bullets", []),
+        )
+        for item in PRIVACY_CARDS
+    ]
+    return section, cards
+
+
 @require_http_methods(["GET", "HEAD"])
 @never_cache
 def privacy(request):
+    section_data = None
+    cards = []
+    try:
+        from dashboard.models import Page as ContentPage, Section, Status
+        content_page = ContentPage.objects.filter(slug="privacy").first()
+        if content_page and content_page.is_visible and content_page.status == Status.PUBLISHED:
+            db_section = Section.objects.filter(
+                page=content_page,
+                section_type="privacy_policy",
+                status=Status.PUBLISHED,
+                is_visible=True,
+            ).first()
+            if db_section:
+                section_data = SimpleNamespace(
+                    eyebrow=db_section.eyebrow,
+                    title=db_section.title,
+                    subtitle=db_section.subtitle,
+                    description=db_section.description,
+                )
+                cards = [
+                    SimpleNamespace(
+                        title=card.title,
+                        text=card.text,
+                        bullet_list=card.bullet_list,
+                    )
+                    for card in db_section.cards.filter(
+                        status=Status.PUBLISHED, is_visible=True,
+                    ).order_by("order", "id")
+                ]
+    except Exception:
+        # Public page remains available if Dashboard content is not migrated
+        # or has not been published yet.
+        section_data = None
+        cards = []
+    if section_data is None:
+        section_data, cards = _privacy_fallback()
     return render(request, "website/privacy.html", {
         "page_name": "privacy", "source_page": "/", "modal_number": 1,
+        "policy_section": section_data, "policy_cards": cards,
     })
 
 def error_response(request, message, *, status=400, form=None):
