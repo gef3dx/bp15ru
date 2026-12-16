@@ -1,0 +1,27 @@
+{% extends 'dashboard/auth/base.html' %}
+{% block title %}Вход в Dashboard{% endblock %}
+{% block content %}
+  <div class="auth-card-head">
+    <div class="eyebrow-label">Вход</div>
+    <h2>Вход в Dashboard</h2>
+    <p>Введите логин или e-mail и пароль от вашей учётной записи.</p>
+  </div>
+
+  <form class="dash-form auth-form" method="post" action="{% url 'login' %}" novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ next }}">
+    {% if form.non_field_errors %}
+      <div class="auth-error">{{ form.non_field_errors }}</div>
+    {% endif %}
+    {% include 'dashboard/partials/field.html' with field=form.username full=True %}
+    <div class="auth-password-row">
+      {% include 'dashboard/partials/field.html' with field=form.password full=True %}
+      <a class="auth-forgot-link" href="{% url 'password_reset' %}">Забыли пароль?</a>
+    </div>
+    <button class="dash-btn primary auth-submit" type="submit">Войти в Dashboard</button>
+  </form>
+
+  <div class="auth-card-foot">
+    <a href="/">← Вернуться на сайт</a>
+  </div>
+{% endblock %}

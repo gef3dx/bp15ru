@@ -5,10 +5,12 @@ from __future__ import annotations
 import io
 import json
 import os
+import re
 import tempfile
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
+from django.core import mail
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
@@ -238,7 +240,7 @@ class RoleAccessTests(JsonApiMixin, TestCase):
         anon = Client()
         response = anon.get("/dashboard/pages/")
         self.assertEqual(response.status_code, 302)
-        self.assertIn("/admin/login/", response["Location"])
+        self.assertIn("/login/", response["Location"])
         response = anon.get("/dashboard/api/pages/")
         self.assertEqual(response.status_code, 401)
         self.assertFalse(response.json()["ok"])
@@ -1143,3 +1145,292 @@ class PreviewAndScreenTests(TestCase):
         response = self.client.get("/health")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"ok": True, "status": "ok"})
+
+
+# ---------------------------------------------------------------------------
+# Custom authentication, password reset and user management
+# ---------------------------------------------------------------------------
+
+class AuthAndUserManagementTests(TestCase):
+    PASSWORD = "test-pass-123"
+
+    def setUp(self):
+        self.admin = make_user("admin1", "admin")
+        self.admin.email = "admin1@example.com"
+        self.admin.save(update_fields=["email"])
+        self.editor = make_user("editor1", "editor")
+        self.editor.email = "editor1@example.com"
+        self.editor.save(update_fields=["email"])
+        self.viewer = make_user("viewer1", "viewer")
+        self.client = Client()
+
+    def test_custom_login_page_login_by_username_and_email(self):
+        response = self.client.get("/login/")
+        self.assertEqual(response.status_code, 200)
+        html = response.content.decode("utf-8")
+        self.assertIn("Вход в Dashboard", html)
+        self.assertIn("Забыли пароль?", html)
+        self.assertIn("dashboard.css", html)
+        self.assertNotIn("/admin/login/", html)
+
+        response = self.client.post("/login/", {
+            "username": "admin1", "password": self.PASSWORD,
+        })
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, "/dashboard/")
+        self.assertEqual(self.client.get("/dashboard/pages/").status_code, 200)
+        self.client.post("/logout/")
+
+        response = self.client.post("/login/", {
+            "username": "admin1@example.com", "password": self.PASSWORD,
+        })
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, "/dashboard/")
+
+    def test_login_errors_and_safe_next_redirect(self):
+        response = self.client.post("/login/", {
+            "username": "admin1", "password": "wrong-password",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("Неверный логин или пароль", response.content.decode("utf-8"))
+        self.assertFalse(response.wsgi_request.user.is_authenticated)
+
+        response = self.client.post("/login/?next=/dashboard/users/", {
+            "username": "admin1", "password": self.PASSWORD, "next": "/dashboard/users/",
+        })
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, "/dashboard/users/")
+
+        self.client.post("/logout/")
+        response = self.client.post("/login/?next=https://evil.example/", {
+            "username": "admin1", "password": self.PASSWORD, "next": "https://evil.example/",
+        })
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, "/dashboard/")
+
+    def test_anonymous_dashboard_redirects_to_custom_login(self):
+        response = self.client.get("/dashboard/pages/")
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(response["Location"].startswith("/login/?next="))
+
+    def test_logout_requires_post_and_clears_session(self):
+        self.client.force_login(self.viewer)
+        self.assertEqual(self.client.get("/dashboard/pages/").status_code, 200)
+        self.assertEqual(self.client.get("/logout/").status_code, 405)
+        response = self.client.post("/logout/")
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, "/login/")
+        self.assertEqual(self.client.get("/dashboard/pages/").status_code, 302)
+
+    def test_admin_user_list_and_create(self):
+        self.client.force_login(self.admin)
+        response = self.client.get("/dashboard/users/")
+        self.assertEqual(response.status_code, 200)
+        html = response.content.decode("utf-8")
+        self.assertIn("admin1", html)
+        self.assertIn("editor1", html)
+        self.assertIn("Пользователи Dashboard", html)
+
+        response = self.client.post("/dashboard/users/new/", {
+            "username": "newuser",
+            "email": "newuser@example.com",
+            "first_name": "Новый",
+            "last_name": "Пользователь",
+            "role": "editor",
+            "is_active": "on",
+            "password1": "StrongPass12345",
+            "password2": "StrongPass12345",
+        })
+        self.assertEqual(response.status_code, 302)
+        created = User.objects.get(username="newuser")
+        self.assertEqual(created.email, "newuser@example.com")
+        self.assertTrue(created.check_password("StrongPass12345"))
+        self.assertTrue(created.groups.filter(name="editor").exists())
+        self.assertTrue(created.is_active)
+
+        # Duplicate e-mail is rejected.
+        response = self.client.post("/dashboard/users/new/", {
+            "username": "otheruser",
+            "email": "newuser@example.com",
+            "role": "viewer",
+            "is_active": "on",
+            "password1": "StrongPass12345",
+            "password2": "StrongPass12345",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(User.objects.filter(username="otheruser").exists())
+        self.assertIn("Пользователь с таким e-mail уже существует", response.content.decode("utf-8"))
+
+    def test_admin_edits_role_user_and_changes_password(self):
+        self.client.force_login(self.admin)
+        response = self.client.post(f"/dashboard/users/{self.editor.id}/edit/", {
+            "username": "editor1",
+            "email": "editor1@example.com",
+            "first_name": "Редактор",
+            "last_name": "Обновлённый",
+            "role": "viewer",
+            "is_active": "on",
+        })
+        self.assertEqual(response.status_code, 302)
+        self.editor.refresh_from_db()
+        self.assertEqual(self.editor.first_name, "Редактор")
+        self.assertTrue(self.editor.groups.filter(name="viewer").exists())
+        self.assertFalse(self.editor.groups.filter(name="editor").exists())
+
+        response = self.client.get(f"/dashboard/users/{self.editor.id}/password/")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("Новый пароль", response.content.decode("utf-8"))
+        response = self.client.post(f"/dashboard/users/{self.editor.id}/password/", {
+            "new_password1": "AnotherStrong123",
+            "new_password2": "AnotherStrong123",
+        })
+        self.assertEqual(response.status_code, 302)
+        self.editor.refresh_from_db()
+        self.assertTrue(self.editor.check_password("AnotherStrong123"))
+
+        self.client.post("/logout/")
+        response = self.client.post("/login/", {
+            "username": "editor1", "password": "AnotherStrong123",
+        })
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, "/dashboard/")
+
+    def test_admin_deletes_user_and_guards_own_account(self):
+        self.client.force_login(self.admin)
+        # Self-deletion is blocked.
+        response = self.client.post(f"/dashboard/users/{self.admin.id}/delete/")
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(User.objects.filter(pk=self.admin.pk).exists())
+
+        response = self.client.get(f"/dashboard/users/{self.viewer.id}/delete/")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("Удалить пользователя", response.content.decode("utf-8"))
+        response = self.client.post(f"/dashboard/users/{self.viewer.id}/delete/")
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(User.objects.filter(pk=self.viewer.pk).exists())
+
+    def test_non_superuser_admin_cannot_delete_superuser(self):
+        root = make_user("root", superuser=True)
+        self.client.force_login(self.admin)
+        response = self.client.post(f"/dashboard/users/{root.id}/delete/")
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(User.objects.filter(pk=root.pk).exists())
+
+    def test_user_management_is_admin_only(self):
+        for user in (self.editor, self.viewer):
+            self.client.force_login(user)
+            self.assertEqual(self.client.get("/dashboard/users/").status_code, 403)
+            self.assertEqual(self.client.get("/dashboard/users/new/").status_code, 403)
+            self.assertEqual(self.client.get(f"/dashboard/users/{self.admin.id}/edit/").status_code, 403)
+            self.assertEqual(self.client.get(f"/dashboard/users/{self.admin.id}/password/").status_code, 403)
+            self.assertEqual(self.client.get(f"/dashboard/users/{self.admin.id}/delete/").status_code, 403)
+            # Every role can change their own password.
+            self.assertEqual(self.client.get("/dashboard/account/password/").status_code, 200)
+            self.client.post("/logout/")
+
+    def test_current_user_password_change(self):
+        self.client.force_login(self.viewer)
+        response = self.client.get("/dashboard/account/password/")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("Смена пароля", response.content.decode("utf-8"))
+
+        response = self.client.post("/dashboard/account/password/", {
+            "old_password": "wrong-password",
+            "new_password1": "VeryStrongPass123",
+            "new_password2": "VeryStrongPass123",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(self.viewer.check_password("VeryStrongPass123"))
+
+        response = self.client.post("/dashboard/account/password/", {
+            "old_password": self.PASSWORD,
+            "new_password1": "VeryStrongPass123",
+            "new_password2": "VeryStrongPass123",
+        })
+        self.assertEqual(response.status_code, 302)
+        self.viewer.refresh_from_db()
+        self.assertTrue(self.viewer.check_password("VeryStrongPass123"))
+        # Session stays active after changing the password.
+        self.assertEqual(self.client.get("/dashboard/pages/").status_code, 200)
+
+        self.client.post("/logout/")
+        self.assertEqual(self.client.post("/login/", {
+            "username": "viewer1", "password": self.PASSWORD,
+        }).status_code, 200)
+        self.assertEqual(self.client.post("/login/", {
+            "username": "viewer1", "password": "VeryStrongPass123",
+        }).status_code, 302)
+
+    def test_admin_guards_last_admin_and_self_role(self):
+        self.client.force_login(self.admin)
+        response = self.client.post(f"/dashboard/users/{self.admin.id}/edit/", {
+            "username": "admin1",
+            "email": "admin1@example.com",
+            "first_name": "",
+            "last_name": "",
+            "role": "viewer",
+            "is_active": "on",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.admin.refresh_from_db()
+        self.assertTrue(self.admin.groups.filter(name="admin").exists())
+
+        response = self.client.post(f"/dashboard/users/{self.admin.id}/edit/", {
+            "username": "admin1",
+            "email": "admin1@example.com",
+            "first_name": "",
+            "last_name": "",
+            "role": "admin",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(self.admin.is_active)
+
+    def test_custom_password_reset_flow(self):
+        self.client.post("/password-reset/", {"email": "unknown@example.com"})
+        self.assertEqual(len(mail.outbox), 0)
+        mail.outbox.clear()
+
+        response = self.client.post("/password-reset/", {"email": "editor1@example.com"})
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, "/password-reset/done/")
+        self.assertEqual(len(mail.outbox), 1)
+        message = mail.outbox[0]
+        self.assertIn("Сброс пароля", message.subject)
+        self.assertTrue(message.alternatives, "HTML-версия письма должна быть отправлена")
+
+        match = re.search(r"https?://testserver(/reset/[^\s<\"']+)", message.body)
+        self.assertIsNotNone(match)
+        link_path = match.group(1).replace("&amp;", "&")
+
+        response = self.client.get(link_path, follow=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("Новый пароль", response.content.decode("utf-8"))
+        final_path = response.request["PATH_INFO"]
+
+        response = self.client.post(final_path, {
+            "new_password1": "ResetStrongPass123",
+            "new_password2": "ResetStrongPass123",
+        })
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, "/reset/done/")
+        self.editor.refresh_from_db()
+        self.assertTrue(self.editor.check_password("ResetStrongPass123"))
+        self.assertContains(self.client.get(response.url), "Пароль изменён")
+
+        # Invalid or reused token shows the safe error page.
+        invalid = self.client.get("/reset/invalid/invalid-token/")
+        self.assertEqual(invalid.status_code, 200)
+        self.assertIn("Ссылка устарела", invalid.content.decode("utf-8"))
+
+    def test_password_reset_pages_are_branded_and_link_back(self):
+        for url, needle in (
+            ("/password-reset/", "Забыли пароль?"),
+            ("/password-reset/done/", "Проверьте почту"),
+            ("/reset/done/", "Пароль изменён"),
+        ):
+            response = self.client.get(url)
+            self.assertEqual(response.status_code, 200, url)
+            html = response.content.decode("utf-8")
+            self.assertIn(needle, html)
+            self.assertIn("Контент-панель", html)
+            self.assertIn("dashboard.css", html)

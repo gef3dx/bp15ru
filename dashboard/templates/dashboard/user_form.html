@@ -1,0 +1,82 @@
+{% extends 'dashboard/base.html' %}
+{% block title %}{{ title }}{% endblock %}
+{% block topbar_title %}{{ title }}{% endblock %}
+{% block crumbs %}<a href="{% url 'dashboard:user_list' %}">Пользователи</a>{% if target_user %} → {{ target_user.username }}{% else %} → новый пользователь{% endif %}{% endblock %}
+{% block topbar_actions %}
+  <a class="dash-btn" href="{% url 'dashboard:user_list' %}">К списку пользователей</a>
+{% endblock %}
+{% block content %}
+  <div class="dash-form-page form-with-aside-page">
+    <div class="form-intro">
+      <div>
+        <div class="eyebrow-label">{% if is_new %}Новый пользователь{% else %}Учётная запись{% endif %}</div>
+        <h2>{% if is_new %}Добавить пользователя{% else %}{{ target_user.username }}{% endif %}</h2>
+        <p>{% if is_new %}Создайте учётную запись и выберите роль. Пользователь сразу сможет войти на странице входа Dashboard.{% else %}Измените данные, роль или статус доступа пользователя.{% endif %}</p>
+      </div>
+      {% if target_user %}
+        <div class="user-avatar user-avatar-large">{{ target_user.username|slice:":1"|upper }}</div>
+      {% endif %}
+    </div>
+
+    <div class="form-with-aside">
+      <div class="form-main">
+        <form class="dash-form" method="post" novalidate>
+          {% csrf_token %}
+          {% if form.non_field_errors %}<div class="dash-message error" style="margin:0">{{ form.non_field_errors }}</div>{% endif %}
+
+          <div class="form-section">
+            <h3>Данные пользователя</h3>
+            <div class="form-grid">
+              {% include 'dashboard/partials/field.html' with field=form.username %}
+              {% include 'dashboard/partials/field.html' with field=form.email %}
+              {% include 'dashboard/partials/field.html' with field=form.first_name %}
+              {% include 'dashboard/partials/field.html' with field=form.last_name %}
+            </div>
+          </div>
+
+          <div class="form-section">
+            <h3>Доступ и роль</h3>
+            <div class="form-grid">
+              {% include 'dashboard/partials/field.html' with field=form.role %}
+              {% include 'dashboard/partials/field.html' with field=form.is_active %}
+            </div>
+          </div>
+
+          {% if is_new %}
+            <div class="form-section">
+              <h3>Пароль</h3>
+              <p class="form-section-hint">Пароль можно задать сейчас или позже через кнопку «Сменить пароль» в списке пользователей.</p>
+              <div class="form-grid">
+                {% include 'dashboard/partials/field.html' with field=form.password1 %}
+                {% include 'dashboard/partials/field.html' with field=form.password2 %}
+              </div>
+            </div>
+          {% endif %}
+
+          <div class="form-actions form-sticky">
+            <button class="dash-btn primary" type="submit">{% if is_new %}Создать пользователя{% else %}Сохранить изменения{% endif %}</button>
+            <a class="dash-btn" href="{% url 'dashboard:user_list' %}">Отмена</a>
+            {% if target_user and not is_new %}<a class="dash-btn" href="{% url 'dashboard:user_password' target_user.id %}">Сменить пароль</a>{% endif %}
+          </div>
+        </form>
+      </div>
+
+      <aside class="form-aside">
+        <section class="aside-card">
+          <h3>Роли в Dashboard</h3>
+          <p><b>Администратор</b> — полный доступ, включая управление пользователями, удаление страниц, общих секций и медиа.</p>
+          <p><b>Редактор</b> — создание, редактирование, публикация и изменение порядка контента.</p>
+          <p><b>Наблюдатель</b> — просмотр Dashboard и превью без права изменений.</p>
+        </section>
+        {% if target_user and not is_new %}
+          <section class="aside-card">
+            <h3>Доступ</h3>
+            <p>Логин: <b>{{ target_user.username }}</b></p>
+            <p>Последний вход: <b>{% if target_user.last_login %}{{ target_user.last_login|date:"d.m.Y H:i" }}{% else %}ещё не входил{% endif %}</b></p>
+            <p>Сменить пароль можно на отдельной странице, не меняя остальные данные.</p>
+          </section>
+        {% endif %}
+      </aside>
+    </div>
+  </div>
+{% endblock %}

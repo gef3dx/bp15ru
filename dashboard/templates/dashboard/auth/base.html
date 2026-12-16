@@ -1,0 +1,31 @@
+{% load static %}<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Вход в Dashboard{% endblock %} — БЮРО путешествий</title>
+  <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=20261216-5">
+</head>
+<body class="auth-body">
+  <div class="auth-shell">
+    <aside class="auth-brand-side">
+      <a class="auth-logo" href="/">БЮРО <span>CMS</span></a>
+      <div class="auth-brand-copy">
+        <div class="eyebrow-label">Контент-панель</div>
+        <h1>Управление сайтом bp15.ru</h1>
+        <p>Страницы, секции, карточки, медиатека и публикация — в одном месте.</p>
+      </div>
+      <a class="auth-site-link" href="/">Открыть сайт →</a>
+    </aside>
+    <main class="auth-main">
+      {% for message in messages %}
+        <div class="auth-message {{ message.tags }}">{{ message }}</div>
+      {% endfor %}
+      <div class="auth-card">
+        {% block content %}{% endblock %}
+      </div>
+      <div class="auth-page-footer">БЮРО путешествий · Северная Осетия — Алания</div>
+    </main>
+  </div>
+</body>
+</html>

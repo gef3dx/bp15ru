@@ -13,9 +13,11 @@ python manage.py setup_roles                   # группы admin/editor/viewe
 python manage.py runserver
 ```
 
-- Вход в Dashboard: `/admin/login/` (Django-сессия), затем `/dashboard/`.
-- Отдельной формы логина у Dashboard нет — используется стандартная сессия и CSRF.
-- Роли хранятся в группах Django `admin`, `editor`, `viewer` и назначаются пользователям в `/admin/`.
+- Вход в Dashboard: `/login/` — собственная страница входа в стиле Dashboard (не Django admin). После входа открывается `/dashboard/`.
+- На странице входа есть ссылка «Забыли пароль?» и полный сценарий восстановления: `/password-reset/` → письмо со ссылкой → `/reset/<uidb64>/<token>/` → `/reset/done/`.
+- Выход: POST на `/logout/` (кнопка «Выйти» в боковой панели).
+- Для отправки писем восстановления используется `EMAIL_BACKEND`, `EMAIL_HOST` и `DEFAULT_FROM_EMAIL`. Если `EMAIL_HOST` не задан, письма выводятся в консоль/лог сервера (удобно для локальной проверки). Для реальной отправки укажите SMTP-настройки в `.env`.
+- Роли хранятся в группах Django `admin`, `editor`, `viewer` и назначаются пользователям в Dashboard (раздел «Пользователи») или в `/admin/`.
 - Для production необходимы переменные окружения из `README_RU.md` (`DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS` и т. д.).
 
 ### Наполнение из реального сайта
@@ -114,6 +116,14 @@ Section 1 ─── N Card        (card.section_id, отдельная табл�
 | Превью секции | `/dashboard/sections/<section_id>/preview/` | Секция в публичном дизайне; для общей можно передать `?placement=<id>` |
 | Превью карточки | `/dashboard/cards/<card_id>/preview/` | Карточка в публичном дизайне |
 | Документация API | `/dashboard/api/docs/` | Справка по endpoint'ам и ролям |
+| Пользователи | `/dashboard/users/` | Список пользователей, роли, статус, поиск; добавление, изменение, смена пароля, удаление (только admin) |
+| Новый пользователь | `/dashboard/users/new/` | Создание пользователя: логин, имя, e-mail, роль, активность, пароль |
+| Редактирование пользователя | `/dashboard/users/<user_id>/edit/` | Изменение данных, роли и активности |
+| Смена пароля пользователя | `/dashboard/users/<user_id>/password/` | Администратор задаёт новый пароль без старого |
+| Удаление пользователя | `/dashboard/users/<user_id>/delete/` | Подтверждение удаления (нельзя удалить себя, последнего администратора или суперпользователя не-суперпользователем) |
+| Смена своего пароля | `/dashboard/account/password/` | Доступно всем ролям: текущий пароль + новый пароль |
+| Вход | `/login/` | Кастомная страница входа (логин или e-mail), ссылка «Забыли пароль?» |
+| Восстановление пароля | `/password-reset/`, `/password-reset/done/`, `/reset/<uidb64>/<token>/`, `/reset/done/` | Запрос ссылки по e-mail и установка нового пароля |
 | Django admin | `/admin/` | Расширенное управление моделями и пользователями/группами |
 
 Действия (POST с CSRF): `pages/<id>/publish/`, `pages/<id>/draft/`, `sections/<id>/toggle/`, `sections/<id>/publish/`, `sections/<id>/draft/`, `sections/<id>/delete/`, `cards/<id>/toggle/`, `cards/<id>/publish/`, `cards/<id>/draft/`, `cards/<id>/delete/`, `page-sections/<id>/toggle/`, `page-sections/<id>/publish/`, `page-sections/<id>/draft/`, `page-sections/<id>/detach/`, `media/<id>/delete/`. Reorder-запросы из drag-and-drop отправляются на `pages/<id>/sections/reorder/` и `sections/<id>/cards/reorder/` (JSON).
@@ -133,9 +143,11 @@ Section 1 ─── N Card        (card.section_id, отдельная табл�
 
 | Роль | Группа | Просмотр и превью | Создание / правка / порядок / публикация / загрузка медиа | Удаление |
 | --- | --- | --- | --- | --- |
-| Администратор | `admin` (или `is_superuser`) | Да | Да | Всё: Page, уникальные и общие Section, Card, PageSection, Media |
-| Редактор | `editor` (или `is_staff` без группы) | Да | Да | Уникальные Section, Card, PageSection; без Page, общих Section и Media |
+| Администратор | `admin` (или `is_superuser`) | Да | Да | Всё: Page, уникальные и общие Section, Card, PageSection, Media; управление пользователями |
+| Редактор | `editor` (или `is_staff` без группы) | Да | Да | Уникальные Section, Card, PageSection; без Page, общих Section, Media и пользователей |
 | Наблюдатель | `viewer` | Да | Нет (403) | Нет (403) |
+
+Все роли могут изменить **свой** пароль и выйти из Dashboard. Добавлять, редактировать и удалять пользователей, а также сбрасывать пароль другому пользователю может только `admin`. Нельзя удалить собственную учётную запись, последнего администратора или суперпользователя (если удаляющий не суперпользователь). 변경ения пароля пользователю не требуют ввода старого пароля.
 
 Приоритет ролей: `is_superuser` → `admin`; группа `admin`; группа `editor`; группа `viewer`; `is_staff` без группы трактуется как `editor`. Пользователь без роли не допускается в Dashboard и API (403). Удаление защищено и на уровне HTML-представлений (`can_delete_object`), и в API.
 
@@ -245,12 +257,12 @@ curl -X POST /dashboard/api/pages/ \
 
 ## 8. Тесты
 
-Тесты Dashboard находятся в `dashboard/tests.py` (50 тестов):
+Тесты Dashboard находятся в `dashboard/tests.py` (63 теста):
 
 ```bash
 python manage.py test dashboard --settings=config.test_settings
 ```
 
-Покрытие: ограничения иерархии и proxy-модели, роли и RBAC, сервисы порядка/публикации/видимости, CRUD + publish/reorder для всех уровней JSON API, медиатека (валидация, безопасность путей, права, ссылки), идемпотентность seed, рендер всех страниц/секций/карточек в превью, пометки скрытых/черновых элементов, HTML-экраны Dashboard, умные формы карточек и `/health`.
+Покрытие: ограничения иерархии и proxy-модели, роли и RBAC, сервисы порядка/публикации/видимости, CRUD + publish/reorder для всех уровней JSON API, медиатека (валидация, безопасность путей, права, ссылки), идемпотентность seed, рендер всех страниц/секций/карточек в превью, пометки скрытых/черновых элементов, HTML-экраны Dashboard, умные формы карточек, кастомный вход/выход, восстановление пароля по e-mail, управление пользователями и смена паролей, `/health`.
 
 > Примечание: публичные тесты сайта (`website/tests/test_site.py`) сверяют тексты со снапшотом `docs/original_page_texts.json`. В коммитах `off  modal` и `off contact` модальное окно и форма на `/contacts/` были отключены в публичных шаблонах, поэтому эти 7 публичных тестов падают независимо от Dashboard; шаблоны `templates/website/` в рамках этой задачи не изменялись.

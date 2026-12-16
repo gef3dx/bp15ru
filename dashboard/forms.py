@@ -6,6 +6,16 @@ import json
 import re
 
 from django import forms
+from django.contrib.auth import get_user_model
+from django.contrib.auth.forms import (
+    AuthenticationForm,
+    PasswordChangeForm,
+    PasswordResetForm,
+    SetPasswordForm,
+    UserCreationForm,
+)
+from django.contrib.auth.models import Group
+from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 
 from .content_schema import (
@@ -16,6 +26,14 @@ from .content_schema import (
     shared_section_types,
 )
 from .models import Card, MediaAsset, Page, PageSection, Section, Status
+from .permissions import (
+    ROLE_ADMIN,
+    ROLE_EDITOR,
+    ROLE_GROUPS,
+    ROLE_LABELS,
+    ROLE_VIEWER,
+    role_for_user,
+)
 from .services import attach_section
 
 TEXT = forms.TextInput(attrs={"class": "dash-input"})
@@ -507,3 +525,209 @@ def parse_json(raw, default):
         return json.loads(raw)
     except (TypeError, ValueError) as exc:
         raise ValidationError("Некорректный JSON.") from exc
+
+
+# ---------------------------------------------------------------------------
+# Authentication and user management forms
+# ---------------------------------------------------------------------------
+
+ROLE_CHOICES = [
+    (ROLE_ADMIN, ROLE_LABELS[ROLE_ADMIN]),
+    (ROLE_EDITOR, ROLE_LABELS[ROLE_EDITOR]),
+    (ROLE_VIEWER, ROLE_LABELS[ROLE_VIEWER]),
+]
+
+
+def _active_admin_ids():
+    User = get_user_model()
+    superusers = set(
+        User.objects.filter(is_superuser=True, is_active=True).values_list("pk", flat=True)
+    )
+    admins = set(
+        User.objects.filter(groups__name=ROLE_ADMIN, is_active=True).values_list("pk", flat=True)
+    )
+    return superusers | admins
+
+
+def _assign_role(user, role):
+    groups = Group.objects.filter(name__in=ROLE_GROUPS)
+    user.groups.remove(*groups)
+    if role in ROLE_GROUPS:
+        group, _ = Group.objects.get_or_create(name=role)
+        user.groups.add(group)
+
+
+class DashboardAuthenticationForm(AuthenticationForm):
+    username = forms.CharField(
+        label="Логин или e-mail",
+        widget=forms.TextInput(attrs={
+            "class": "dash-input", "autofocus": True, "autocomplete": "username",
+            "placeholder": "admin или info@bp15.ru",
+        }),
+    )
+    password = forms.CharField(
+        label="Пароль",
+        strip=False,
+        widget=forms.PasswordInput(attrs={
+            "class": "dash-input", "autocomplete": "current-password",
+            "placeholder": "Введите пароль",
+        }),
+    )
+    error_messages = {
+        "invalid_login": "Неверный логин или пароль. Проверьте данные и попробуйте снова.",
+        "inactive": "Учётная запись отключена. Обратитесь к администратору.",
+    }
+
+    def clean(self):
+        username = self.cleaned_data.get("username")
+        if username and "@" in username:
+            User = get_user_model()
+            user = User.objects.filter(email__iexact=username).first()
+            if user:
+                self.cleaned_data["username"] = user.get_username()
+        return super().clean()
+
+
+class DashboardPasswordChangeForm(PasswordChangeForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["old_password"].label = "Текущий пароль"
+        self.fields["new_password1"].label = "Новый пароль"
+        self.fields["new_password2"].label = "Повторите новый пароль"
+        for field in self.fields.values():
+            field.widget.attrs["class"] = "dash-input"
+        self.fields["old_password"].widget.attrs.update({"autocomplete": "current-password"})
+        self.fields["new_password1"].widget.attrs.update({"autocomplete": "new-password"})
+        self.fields["new_password2"].widget.attrs.update({"autocomplete": "new-password"})
+
+
+class DashboardSetPasswordForm(SetPasswordForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["new_password1"].label = "Новый пароль"
+        self.fields["new_password2"].label = "Повторите новый пароль"
+        for field in self.fields.values():
+            field.widget.attrs["class"] = "dash-input"
+            field.widget.attrs["autocomplete"] = "new-password"
+
+
+class DashboardPasswordResetForm(PasswordResetForm):
+    email = forms.EmailField(
+        label="E-mail",
+        widget=forms.EmailInput(attrs={
+            "class": "dash-input", "autocomplete": "email", "autofocus": True,
+            "placeholder": "info@bp15.ru",
+        }),
+        help_text="Укажите e-mail, который привязан к вашей учётной записи.",
+    )
+
+
+class DashboardUserCreateForm(UserCreationForm):
+    role = forms.ChoiceField(label="Роль в Dashboard", choices=ROLE_CHOICES, widget=SELECT)
+    first_name = forms.CharField(label="Имя", required=False, max_length=150, widget=TEXT)
+    last_name = forms.CharField(label="Фамилия", required=False, max_length=150, widget=TEXT)
+    email = forms.EmailField(label="E-mail", required=True, widget=forms.EmailInput(attrs={"class": "dash-input"}))
+    is_active = forms.BooleanField(label="Активен", required=False, initial=True, widget=CHECK)
+
+    class Meta:
+        model = get_user_model()
+        fields = ("username",)
+        widgets = {"username": TEXT}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["username"].label = "Логин"
+        self.fields["username"].help_text = "Латинские буквы, цифры и @/./+/-/_. Используется для входа."
+        self.fields["password1"].label = "Пароль"
+        self.fields["password1"].widget.attrs["class"] = "dash-input"
+        self.fields["password2"].label = "Повторите пароль"
+        self.fields["password2"].widget.attrs["class"] = "dash-input"
+        self.fields["email"].help_text = "На этот адрес придёт ссылка для восстановления пароля."
+        self.fields["role"].help_text = "Администратор управляет пользователями и удаляет любые объекты. Редактор редактирует контент. Наблюдатель только смотрит."
+        self.fields["is_active"].help_text = "Снимите галочку, чтобы запретить вход, сохранив пользователя."
+
+    def clean_email(self):
+        email = (self.cleaned_data.get("email") or "").strip().lower()
+        User = get_user_model()
+        if User.objects.filter(email__iexact=email).exists():
+            raise ValidationError("Пользователь с таким e-mail уже существует.")
+        return email
+
+    def clean(self):
+        cleaned = super().clean()
+        role = cleaned.get("role")
+        if role == ROLE_VIEWER or role == ROLE_EDITOR or role == ROLE_ADMIN:
+            pass
+        return cleaned
+
+    def save(self, commit=True):
+        user = super().save(commit=False)
+        user.email = self.cleaned_data["email"]
+        user.first_name = self.cleaned_data.get("first_name", "")
+        user.last_name = self.cleaned_data.get("last_name", "")
+        user.is_active = self.cleaned_data.get("is_active", True)
+        if commit:
+            user.save()
+            _assign_role(user, self.cleaned_data["role"])
+        return user
+
+
+class DashboardUserEditForm(forms.ModelForm):
+    role = forms.ChoiceField(label="Роль в Dashboard", choices=ROLE_CHOICES, widget=SELECT)
+
+    class Meta:
+        model = get_user_model()
+        fields = ("username", "first_name", "last_name", "email", "is_active")
+        widgets = {
+            "username": TEXT,
+            "first_name": TEXT,
+            "last_name": TEXT,
+            "email": forms.EmailInput(attrs={"class": "dash-input"}),
+            "is_active": CHECK,
+        }
+
+    def __init__(self, *args, current_user=None, **kwargs):
+        self.current_user = current_user
+        super().__init__(*args, **kwargs)
+        self.fields["username"].label = "Логин"
+        self.fields["first_name"].label = "Имя"
+        self.fields["last_name"].label = "Фамилия"
+        self.fields["email"].label = "E-mail"
+        self.fields["email"].required = True
+        self.fields["is_active"].label = "Активен"
+        self.fields["is_active"].help_text = "Снимите галочку, чтобы запретить вход, сохранив пользователя."
+        self.fields["role"].initial = role_for_user(self.instance) or ROLE_VIEWER
+        self.fields["role"].help_text = "Роль определяет доступ к разделам Dashboard."
+
+    def clean_email(self):
+        email = (self.cleaned_data.get("email") or "").strip().lower()
+        User = get_user_model()
+        qs = User.objects.filter(email__iexact=email).exclude(pk=self.instance.pk)
+        if qs.exists():
+            raise ValidationError("Пользователь с таким e-mail уже существует.")
+        return email
+
+    def clean(self):
+        cleaned = super().clean()
+        role = cleaned.get("role")
+        is_active = cleaned.get("is_active", False)
+        target = self.instance
+        if self.current_user and target.pk == self.current_user.pk:
+            if not is_active:
+                self.add_error("is_active", "Нельзя отключить собственную учётную запись.")
+            if role != ROLE_ADMIN:
+                self.add_error("role", "Нельзя изменить роль собственной административной учётной записи.")
+        current_role = role_for_user(target)
+        if target.pk in _active_admin_ids() and (role != ROLE_ADMIN or not is_active):
+            remaining = _active_admin_ids() - {target.pk}
+            if not remaining:
+                self.add_error("role", "Нельзя оставить систему без администратора.")
+        return cleaned
+
+    def save(self, commit=True):
+        user = super().save(commit=False)
+        user.email = self.cleaned_data["email"]
+        if commit:
+            user.save()
+            _assign_role(user, self.cleaned_data["role"])
+        return user

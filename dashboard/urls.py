@@ -46,6 +46,13 @@ urlpatterns = [
     path("media/upload/", views.media_upload, name="media_upload"),
     path("media/<int:asset_id>/delete/", views.media_delete, name="media_delete"),
 
+    path("account/password/", views.account_password, name="account_password"),
+    path("users/", views.user_list, name="user_list"),
+    path("users/new/", views.user_create, name="user_create"),
+    path("users/<int:user_id>/edit/", views.user_edit, name="user_edit"),
+    path("users/<int:user_id>/password/", views.user_password, name="user_password"),
+    path("users/<int:user_id>/delete/", views.user_delete, name="user_delete"),
+
     path("preview/pages/<int:page_id>/", views.preview_page, name="preview_page"),
     path("api/docs/", views.api_docs, name="api_docs"),
 

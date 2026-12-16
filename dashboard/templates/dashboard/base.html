@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Контент-панель{% endblock %} — БЮРО путешествий</title>
-  <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=20261216-3">
+  <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=20261216-5">
   {% block head %}{% endblock %}
 </head>
 <body class="dash">
@@ -22,6 +22,11 @@
         <a href="{% url 'dashboard:media_library' %}" class="{% if nav == 'media' %}active{% endif %}">
           <span class="dash-nav-icon">▧</span> Медиатека
         </a>
+        {% if is_dashboard_admin %}
+          <a href="{% url 'dashboard:user_list' %}" class="{% if nav == 'users' %}active{% endif %}">
+            <span class="dash-nav-icon">◉</span> Пользователи
+          </a>
+        {% endif %}
         <a href="{% url 'dashboard:api_docs' %}" class="{% if nav == 'api' %}active{% endif %}">
           <span class="dash-nav-icon">⌘</span> API
         </a>
@@ -39,6 +44,13 @@
         <strong>{{ request.user.get_full_name|default:request.user.username }}</strong>
         {{ dashboard_role_label }}
         <span class="dash-role">{{ dashboard_role|default:"нет роли" }}</span>
+        <div class="dash-user-actions">
+          <a href="{% url 'dashboard:account_password' %}">Сменить пароль</a>
+          <form method="post" action="{% url 'logout' %}">
+            {% csrf_token %}
+            <button type="submit">Выйти</button>
+          </form>
+        </div>
       </div>
     </aside>
     <main class="dash-main">
@@ -55,7 +67,7 @@
       <div class="dash-content">{% block content %}{% endblock %}</div>
     </main>
   </div>
-  <script src="{% static 'js/dashboard.js' %}?v=20261216-3"></script>
+  <script src="{% static 'js/dashboard.js' %}?v=20261216-5"></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

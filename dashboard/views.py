@@ -5,6 +5,12 @@ from __future__ import annotations
 import json
 
 from django.contrib import messages
+from django.contrib.auth import (
+    get_user_model,
+    login as auth_login,
+    logout as auth_logout,
+    update_session_auth_hash,
+)
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import Count, Prefetch, Q
@@ -25,6 +31,11 @@ from .content_schema import (
 from .forms import (
     CardForm,
     CardTypeForm,
+    DashboardAuthenticationForm,
+    DashboardPasswordChangeForm,
+    DashboardSetPasswordForm,
+    DashboardUserCreateForm,
+    DashboardUserEditForm,
     MediaAssetForm,
     PageForm,
     PageSearchForm,
@@ -37,6 +48,7 @@ from .models import Card, MediaAsset, Page, PageSection, Section, Status
 from .permissions import (
     ROLE_ADMIN,
     ROLE_EDITOR,
+    ROLE_LABELS,
     admin_required,
     can_delete_object,
     can_edit,
@@ -902,3 +914,162 @@ def preview_page(request, page_id):
 @dashboard_required
 def api_docs(request):
     return render(request, "dashboard/api_docs.html", _ctx(request, nav="api"))
+
+
+# ---------------------------------------------------------------------------
+# Custom authentication
+# ---------------------------------------------------------------------------
+
+@require_http_methods(["GET", "POST"])
+def login_view(request):
+    next_url = request.POST.get("next") or request.GET.get("next") or ""
+    safe_next = (
+        url_has_allowed_host_and_scheme(
+            next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+        )
+        if next_url else False
+    )
+    if request.user.is_authenticated:
+        return redirect(next_url if safe_next else "dashboard:overview")
+    form = DashboardAuthenticationForm(request, data=request.POST or None)
+    if request.method == "POST":
+        if form.is_valid():
+            auth_login(request, form.get_user())
+            messages.success(request, "Вы вошли в Dashboard.")
+            return redirect(next_url if safe_next else "dashboard:overview")
+    return render(request, "dashboard/auth/login.html", {
+        "form": form,
+        "next": next_url if safe_next else "",
+    })
+
+
+@require_POST
+def logout_view(request):
+    auth_logout(request)
+    messages.info(request, "Вы вышли из Dashboard.")
+    return redirect("login")
+
+
+# ---------------------------------------------------------------------------
+# Users and account settings
+# ---------------------------------------------------------------------------
+
+def _active_admin_ids():
+    User = get_user_model()
+    superusers = set(
+        User.objects.filter(is_superuser=True, is_active=True).values_list("pk", flat=True)
+    )
+    admins = set(
+        User.objects.filter(groups__name=ROLE_ADMIN, is_active=True).values_list("pk", flat=True)
+    )
+    return superusers | admins
+
+
+@admin_required
+def user_list(request):
+    User = get_user_model()
+    query = request.GET.get("q", "").strip()
+    accounts = User.objects.prefetch_related("groups").order_by("username")
+    if query:
+        accounts = accounts.filter(
+            Q(username__icontains=query)
+            | Q(first_name__icontains=query)
+            | Q(last_name__icontains=query)
+            | Q(email__icontains=query)
+        )
+    rows = []
+    for account in accounts:
+        role = role_for_user(account)
+        rows.append({
+            "account": account,
+            "role": role,
+            "role_label": ROLE_LABELS.get(role, "Нет роли"),
+            "is_self": account.pk == request.user.pk,
+        })
+    return render(request, "dashboard/user_list.html", _ctx(
+        request, nav="users", user_rows=rows, query=query,
+    ))
+
+
+@admin_required
+def user_create(request):
+    form = DashboardUserCreateForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        account = form.save()
+        messages.success(request, f"Пользователь «{account.username}» создан.")
+        return redirect("dashboard:user_list")
+    return render(request, "dashboard/user_form.html", _ctx(
+        request, nav="users", form=form, title="Новый пользователь",
+        is_new=True, target_user=None,
+    ))
+
+
+@admin_required
+def user_edit(request, user_id):
+    account = get_object_or_404(get_user_model(), pk=user_id)
+    form = DashboardUserEditForm(
+        request.POST or None, instance=account, current_user=request.user,
+    )
+    if request.method == "POST" and form.is_valid():
+        account = form.save()
+        messages.success(request, f"Пользователь «{account.username}» сохранён.")
+        return redirect("dashboard:user_list")
+    return render(request, "dashboard/user_form.html", _ctx(
+        request, nav="users", form=form, title=f"Пользователь: {account.username}",
+        is_new=False, target_user=account,
+    ))
+
+
+@admin_required
+def user_delete(request, user_id):
+    account = get_object_or_404(get_user_model(), pk=user_id)
+    if account.pk == request.user.pk:
+        messages.error(request, "Нельзя удалить собственную учётную запись.")
+        return redirect("dashboard:user_list")
+    if account.is_superuser and not request.user.is_superuser:
+        messages.error(request, "Удалить суперпользователя может только суперпользователь.")
+        return redirect("dashboard:user_list")
+    active_admins = _active_admin_ids()
+    if account.pk in active_admins and not (active_admins - {account.pk}):
+        messages.error(request, "Нельзя удалить последнего администратора системы.")
+        return redirect("dashboard:user_list")
+    if request.method == "POST":
+        username = account.username
+        account.delete()
+        messages.success(request, f"Пользователь «{username}» удалён.")
+        return redirect("dashboard:user_list")
+    return render(request, "dashboard/confirm_delete.html", _ctx(
+        request, nav="users", object=account,
+        title=f"Удалить пользователя «{account.username}»?",
+        warning="Учётная запись будет удалена. Пользователь больше не сможет войти в Dashboard.",
+        cancel_url=reverse("dashboard:user_list"),
+    ))
+
+
+@admin_required
+def user_password(request, user_id):
+    account = get_object_or_404(get_user_model(), pk=user_id)
+    form = DashboardSetPasswordForm(account, request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        account = form.save()
+        if account.pk == request.user.pk:
+            update_session_auth_hash(request, account)
+        messages.success(request, f"Пароль пользователя «{account.username}» изменён.")
+        return redirect("dashboard:user_list")
+    return render(request, "dashboard/user_password.html", _ctx(
+        request, nav="users", form=form, account=account,
+        is_self=account.pk == request.user.pk,
+    ))
+
+
+@dashboard_required
+def account_password(request):
+    form = DashboardPasswordChangeForm(request.user, request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        account = form.save()
+        update_session_auth_hash(request, account)
+        messages.success(request, "Ваш пароль изменён.")
+        return redirect("dashboard:overview")
+    return render(request, "dashboard/account_password.html", _ctx(
+        request, nav="account", form=form,
+    ))
