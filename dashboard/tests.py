@@ -1386,6 +1386,44 @@ class AuthAndUserManagementTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertTrue(self.admin.is_active)
 
+    def test_current_user_personal_data_editing(self):
+        self.client.force_login(self.viewer)
+        response = self.client.get("/dashboard/account/profile/")
+        self.assertEqual(response.status_code, 200)
+        html = response.content.decode("utf-8")
+        self.assertIn("Личные данные", html)
+        self.assertIn('name="first_name"', html)
+        self.assertIn('name="last_name"', html)
+        self.assertIn('name="email"', html)
+
+        response = self.client.post("/dashboard/account/profile/", {
+            "first_name": "Виктор",
+            "last_name": "Наблюдатель",
+            "email": "viewer.new@example.com",
+        })
+        self.assertEqual(response.status_code, 302)
+        self.viewer.refresh_from_db()
+        self.assertEqual(self.viewer.first_name, "Виктор")
+        self.assertEqual(self.viewer.last_name, "Наблюдатель")
+        self.assertEqual(self.viewer.email, "viewer.new@example.com")
+        self.assertEqual(self.viewer.username, "viewer1")
+
+        # Sidebar greets the user with the updated name.
+        self.assertContains(self.client.get("/dashboard/pages/"), "Виктор Наблюдатель")
+
+        # Someone else's e-mail cannot be used; empty e-mail is rejected.
+        response = self.client.post("/dashboard/account/profile/", {
+            "first_name": "Виктор", "last_name": "Наблюдатель", "email": "admin1@example.com",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("Пользователь с таким e-mail уже существует", response.content.decode("utf-8"))
+        response = self.client.post("/dashboard/account/profile/", {
+            "first_name": "Виктор", "last_name": "Наблюдатель", "email": "",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.viewer.refresh_from_db()
+        self.assertEqual(self.viewer.email, "viewer.new@example.com")
+
     def test_custom_password_reset_flow(self):
         self.client.post("/password-reset/", {"email": "unknown@example.com"})
         self.assertEqual(len(mail.outbox), 0)

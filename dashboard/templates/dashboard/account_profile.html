@@ -1,0 +1,57 @@
+{% extends 'dashboard/base.html' %}
+{% block title %}Личные данные{% endblock %}
+{% block topbar_title %}Личные данные{% endblock %}
+{% block crumbs %}Личный кабинет → личные данные{% endblock %}
+{% block topbar_actions %}
+  <a class="dash-btn" href="{% url 'dashboard:overview' %}">В Dashboard</a>
+  <a class="dash-btn" href="{% url 'dashboard:account_password' %}">Сменить пароль</a>
+{% endblock %}
+{% block content %}
+  <div class="dash-form-page form-with-aside-page">
+    <div class="form-intro">
+      <div>
+        <div class="eyebrow-label">Личный кабинет</div>
+        <h2>Личные данные</h2>
+        <p>Измените имя, фамилию или e-mail вашей учётной записи. Логин и роль назначает администратор.</p>
+      </div>
+      <div class="user-avatar user-avatar-large">{{ request.user.username|slice:":1"|upper }}</div>
+    </div>
+
+    <div class="form-with-aside">
+      <div class="form-main">
+        <form class="dash-form" method="post" novalidate>
+          {% csrf_token %}
+          {% if form.non_field_errors %}<div class="dash-message error" style="margin:0">{{ form.non_field_errors }}</div>{% endif %}
+          <div class="form-section">
+            <h3>Персональные данные</h3>
+            <div class="form-grid">
+              {% include 'dashboard/partials/field.html' with field=form.first_name %}
+              {% include 'dashboard/partials/field.html' with field=form.last_name %}
+              {% include 'dashboard/partials/field.html' with field=form.email full=True %}
+            </div>
+          </div>
+          <div class="form-actions form-sticky">
+            <button class="dash-btn primary" type="submit">Сохранить личные данные</button>
+            <a class="dash-btn" href="{% url 'dashboard:overview' %}">Отмена</a>
+          </div>
+        </form>
+      </div>
+
+      <aside class="form-aside">
+        <section class="aside-card">
+          <h3>Учётная запись</h3>
+          <div class="aside-context">
+            <div class="aside-row"><span>Логин</span><b>{{ request.user.username }}</b></div>
+            <div class="aside-row"><span>Роль</span><b>{{ dashboard_role_label }}</b></div>
+            <div class="aside-row"><span>Последний вход</span><b>{% if request.user.last_login %}{{ request.user.last_login|date:"d.m.Y H:i" }}{% else %}—{% endif %}</b></div>
+          </div>
+        </section>
+        <section class="aside-card aside-tip">
+          <h3>Подсказка</h3>
+          <p><b>E-mail</b> используется для входа (можно вводить e-mail вместо логина) и для восстановления пароля через «Забыли пароль?».</p>
+          <p>Если нужно изменить логин или роль, обратитесь к администратору — он может сделать это в разделе «Пользователи».</p>
+        </section>
+      </aside>
+    </div>
+  </div>
+{% endblock %}

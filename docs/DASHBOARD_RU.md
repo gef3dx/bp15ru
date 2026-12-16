@@ -124,6 +124,7 @@ Section 1 ─── N Card        (card.section_id, отдельная табл�
 | Редактирование пользователя | `/dashboard/users/<user_id>/edit/` | Изменение данных, роли и активности |
 | Смена пароля пользователя | `/dashboard/users/<user_id>/password/` | Администратор задаёт новый пароль без старого |
 | Удаление пользователя | `/dashboard/users/<user_id>/delete/` | Подтверждение удаления (нельзя удалить себя, последнего администратора или суперпользователя не-суперпользователем) |
+| Личные данные | `/dashboard/account/profile/` | Все роли могут изменить своё имя, фамилию и e-mail; логин и роль меняет администратор |
 | Смена своего пароля | `/dashboard/account/password/` | Доступно всем ролям: текущий пароль + новый пароль |
 | Вход | `/login/` | Кастомная страница входа (логин или e-mail), ссылка «Забыли пароль?» |
 | Восстановление пароля | `/password-reset/`, `/password-reset/done/`, `/reset/<uidb64>/<token>/`, `/reset/done/` | Запрос ссылки по e-mail и установка нового пароля |
@@ -261,7 +262,7 @@ curl -X POST /dashboard/api/pages/ \
 
 ## 8. Тесты
 
-Тесты Dashboard находятся в `dashboard/tests.py` (68 тестов), плюс 29 тестов публичного сайта (всего 97):
+Тесты Dashboard находятся в `dashboard/tests.py` (69 тестов), плюс 29 тестов публичного сайта (всего 98):
 
 ```bash
 python manage.py test dashboard --settings=config.test_settings

@@ -752,3 +752,39 @@ class InquiryUpdateForm(forms.ModelForm):
         self.fields["status"].help_text = "Новая → В работе → Завершена. Спам скрывает заявку из рабочего списка."
         self.fields["notes"].label = "Внутренние заметки"
         self.fields["notes"].help_text = "Видны только сотрудникам в Dashboard и не отправляются клиенту."
+
+
+class DashboardProfileForm(forms.ModelForm):
+    class Meta:
+        model = get_user_model()
+        fields = ("first_name", "last_name", "email")
+        widgets = {
+            "first_name": TEXT,
+            "last_name": TEXT,
+            "email": forms.EmailInput(attrs={"class": "dash-input", "autocomplete": "email"}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["first_name"].label = "Имя"
+        self.fields["first_name"].help_text = "Отображается в боковой панели Dashboard."
+        self.fields["last_name"].label = "Фамилия"
+        self.fields["email"].label = "E-mail"
+        self.fields["email"].required = True
+        self.fields["email"].help_text = "На этот адрес приходят письма для восстановления пароля."
+
+    def clean_email(self):
+        email = (self.cleaned_data.get("email") or "").strip().lower()
+        if not email:
+            raise ValidationError("Укажите e-mail — он нужен для восстановления пароля.")
+        User = get_user_model()
+        if User.objects.filter(email__iexact=email).exclude(pk=self.instance.pk).exists():
+            raise ValidationError("Пользователь с таким e-mail уже существует.")
+        return email
+
+    def save(self, commit=True):
+        user = super().save(commit=False)
+        user.email = self.cleaned_data["email"]
+        if commit:
+            user.save()
+        return user
