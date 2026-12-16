@@ -1,0 +1,14 @@
+{% with e=section.effective %}
+<section class="section bluewash" {% if e.anchor %}id="{{ e.anchor }}"{% endif %}>
+  <div class="container">
+    {% if e.eyebrow %}<div class="eyebrow">{{ e.eyebrow }}</div>{% endif %}
+    <p class="quote reveal" style="max-width:1050px">{{ e.title }}</p>
+    {% for card in section.cards %}{% include 'dashboard/previews/card.html' with card=card %}{% endfor %}
+    {% if e.cta_label %}
+      <div style="margin-top:34px">
+        <a class="btn" href="{{ e.cta_url|default:'#' }}"{% if not e.cta_url or e.cta_url == '#' %} data-open-form=""{% endif %}>{{ e.cta_label }} <span class="arrow">→</span></a>
+      </div>
+    {% endif %}
+  </div>
+</section>
+{% endwith %}

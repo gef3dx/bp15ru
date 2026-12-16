@@ -1,0 +1,225 @@
+{% extends 'dashboard/base.html' %}
+{% load static %}
+{% block title %}{{ page.title }} — редактор страницы{% endblock %}
+{% block topbar_title %}{{ page.title }}{% endblock %}
+{% block crumbs %}<a href="{% url 'dashboard:page_list' %}">Страницы</a> → {{ page.title }}{% endblock %}
+{% block topbar_actions %}
+  <a class="dash-btn" href="{% url 'dashboard:preview_page' page.id %}" target="_blank" rel="noopener">Превью страницы</a>
+  {% if can_edit %}<a class="dash-btn" href="{% url 'dashboard:page_edit' page.id %}">Настройки страницы</a>{% endif %}
+  {% if can_edit %}<a class="dash-btn primary" href="{% url 'dashboard:section_create' page.id %}">+ Добавить секцию</a>{% endif %}
+{% endblock %}
+{% block content %}
+  <div class="dash-guide">
+    <div class="dash-guide-step"><b>1</b><span>Выберите секцию в центре</span></div>
+    <div class="dash-guide-arrow">→</div>
+    <div class="dash-guide-step"><b>2</b><span>Отредактируйте её карточки справа</span></div>
+    <div class="dash-guide-arrow">→</div>
+    <div class="dash-guide-step"><b>3</b><span>Опубликуйте изменения</span></div>
+  </div>
+
+  <div class="dash-editor">
+    {% include 'dashboard/partials/page_sidebar.html' with pages=pages current_page=page search_action=request.path query=query status=status %}
+
+    <section class="dash-pane">
+      <div class="editor-page-head">
+        <div class="page-head">
+          <div class="page-head-thumb">
+            {% if page.og_image and page.og_image.file %}
+              <img src="{{ page.og_image.file.url }}" alt="" loading="lazy">
+            {% elif page.og_image_path %}
+              <img src="{% if '://' in page.og_image_path or page.og_image_path|slice:':1' == '/' %}{{ page.og_image_path }}{% else %}{% static page.og_image_path %}{% endif %}" alt="" loading="lazy">
+            {% else %}
+              <span>{{ page.title|slice:":1" }}</span>
+            {% endif %}
+          </div>
+          <div class="page-head-copy">
+            <div class="selected-label">Страница сайта</div>
+            <h2>{{ page.title }}</h2>
+            <div class="path">{{ page.path }} · {{ page.sections.count }} уникальных секций · {{ page.page_sections.count }} общих</div>
+            <div class="dash-actions mt">
+              {% if page.status == 'published' %}<span class="dash-badge published">Опубликована</span>{% else %}<span class="dash-badge draft">Черновик</span>{% endif %}
+              {% if not page.is_visible %}<span class="dash-badge hidden">Скрыта</span>{% endif %}
+              {% if not page.seo_title or not page.seo_description %}<span class="dash-badge draft">SEO не заполнено</span>{% else %}<span class="dash-badge published">SEO готово</span>{% endif %}
+            </div>
+          </div>
+          <div class="page-head-actions">
+            {% if can_edit %}
+              <form method="post" action="{% url 'dashboard:page_publish' page.id %}">
+                {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+                <button class="dash-btn small green" type="submit">Опубликовать страницу</button>
+              </form>
+              <form method="post" action="{% url 'dashboard:page_draft' page.id %}">
+                {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+                <button class="dash-btn small" type="submit">В черновик</button>
+              </form>
+            {% endif %}
+          </div>
+        </div>
+        {% if page.seo_title %}<div class="page-seo-line"><b>SEO:</b> {{ page.seo_title }}{% if is_dashboard_admin %} <a class="danger-link" href="{% url 'dashboard:page_delete' page.id %}">Удалить страницу</a>{% endif %}</div>{% endif %}
+      </div>
+
+      <div class="dash-pane-head">
+        <div>
+          <h3>Секции страницы</h3>
+          <div class="small muted">{% if can_edit %}Перетаскивайте секции за ⠿, чтобы менять порядок. Нажмите на секцию, чтобы открыть её карточки.{% else %}Нажмите на секцию, чтобы посмотреть её карточки.{% endif %}</div>
+        </div>
+        {% if can_edit %}<a class="dash-btn small" href="{% url 'dashboard:section_create' page.id %}">+ Добавить</a>{% endif %}
+      </div>
+
+      <div class="section-list"{% if can_edit %} data-sortable data-reorder-kind="sections"
+           data-reorder-url="{% url 'dashboard:section_reorder' page.id %}"{% endif %}>
+        {% for item in items %}
+          <div class="section-row {% if selected_item and selected_item.section.id == item.section.id %}selected{% endif %}"
+               {% if can_edit %}data-drag-id="{{ item.id }}" data-kind="{{ item.kind }}"{% endif %}
+               data-search-text="{{ item.effective.title }} {{ item.section.model_name }} {{ item.section.type_label }}">
+            {% if can_edit %}<div class="drag-handle" title="Перетащите, чтобы изменить порядок">⠿</div>{% else %}<div class="drag-handle" aria-hidden="true">·</div>{% endif %}
+            <div class="section-thumb">
+              {% if item.thumb_url %}
+                <img src="{{ item.thumb_url }}" alt="" loading="lazy">
+              {% else %}
+                <span aria-hidden="true">▤</span>
+              {% endif %}
+            </div>
+            <div class="section-main">
+              <div class="row" style="gap:5px">
+                {% if item.kind == 'shared' %}<span class="dash-badge shared">Общая секция</span>{% else %}<span class="dash-badge unique">Только эта страница</span>{% endif %}
+                {% if item.section.status == 'published' %}<span class="dash-badge published">Опубликовано</span>{% else %}<span class="dash-badge draft">Черновик</span>{% endif %}
+                {% if item.kind == 'shared' and not item.placement.is_visible %}<span class="dash-badge hidden">Скрыта на странице</span>{% endif %}
+                {% if item.kind == 'unique' and not item.section.is_visible %}<span class="dash-badge hidden">Скрыта</span>{% endif %}
+              </div>
+              <a class="section-title" href="?section={{ item.section.id }}#cards-panel">{{ item.effective.title|default:"Без заголовка" }}</a>
+              <div class="section-type-line">{{ item.section.type_label }}</div>
+              <div class="section-meta">
+                {% if item.has_cards %}<span class="dash-badge count">{{ item.card_count }} карточек</span>{% else %}<span class="dash-badge count">Без карточек</span>{% endif %}
+                <span class="dash-badge count">Позиция {{ item.order|add:1 }}</span>
+                {% if item.effective.eyebrow %}<span class="small muted">{{ item.effective.eyebrow }}</span>{% endif %}
+              </div>
+            </div>
+            <div class="section-actions">
+              <a class="dash-btn small primary" href="?section={{ item.section.id }}#cards-panel">Карточки</a>
+              {% if can_edit %}
+                {% if item.kind == 'shared' %}
+                  <a class="dash-btn small" href="{% url 'dashboard:shared_section_detail' item.section.id %}">Изменить секцию</a>
+                {% else %}
+                  <a class="dash-btn small" href="{% url 'dashboard:section_edit' item.section.id %}">Изменить секцию</a>
+                {% endif %}
+              {% endif %}
+              <a class="dash-btn small" href="{% url 'dashboard:section_preview' item.section.id %}" target="_blank" rel="noopener">Превью</a>
+              {% if can_edit or item.can_delete %}
+                <details class="row-menu">
+                  <summary class="dash-btn small">Ещё ▾</summary>
+                  <div class="row-menu-panel">
+                    {% if can_edit %}
+                      {% if item.kind == 'shared' %}
+                        <a class="menu-item" href="{% url 'dashboard:placement_edit' item.placement.id %}">Настройки на этой странице</a>
+                      {% endif %}
+                      {% if item.has_cards %}<a class="menu-item" href="{% url 'dashboard:card_create' item.section.id %}">Добавить карточку</a>{% endif %}
+                      <form method="post" action="{% url 'dashboard:section_toggle' item.section.id %}">
+                        {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+                        {% if item.kind == 'shared' %}<input type="hidden" name="placement_id" value="{{ item.placement.id }}">{% endif %}
+                        <button class="menu-item" type="submit">{% if item.kind == 'shared' %}{% if item.placement.is_visible %}Скрыть на странице{% else %}Показать на странице{% endif %}{% else %}{% if item.section.is_visible %}Скрыть секцию{% else %}Показать секцию{% endif %}{% endif %}</button>
+                      </form>
+                      <form method="post" action="{% url 'dashboard:section_publish' item.section.id %}">
+                        {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+                        <button class="menu-item" type="submit">Опубликовать секцию</button>
+                      </form>
+                      <form method="post" action="{% url 'dashboard:section_draft' item.section.id %}">
+                        {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+                        <button class="menu-item" type="submit">В черновик</button>
+                      </form>
+                    {% endif %}
+                    {% if item.can_delete %}<a class="menu-item danger" href="{% url 'dashboard:section_delete' item.section.id %}">Удалить секцию</a>{% endif %}
+                  </div>
+                </details>
+              {% endif %}
+            </div>
+          </div>
+        {% empty %}
+          <div class="empty">
+            <p>На странице ещё нет секций.</p>
+            {% if can_edit %}<a class="dash-btn primary" href="{% url 'dashboard:section_create' page.id %}">+ Добавить первую секцию</a>{% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <aside class="dash-pane dash-right" id="cards-panel">
+      {% if selected_section %}
+        <div class="selected-section-head">
+          <div class="spread">
+            <div>
+              <div class="selected-label">Выбранная секция</div>
+              <h3>{{ selected_item.effective.title|default:selected_section.title }}</h3>
+              <div class="small muted">{{ selected_type.label }} · <span class="mono">{{ selected_section.model_name }}</span></div>
+            </div>
+            <span class="dash-badge {% if selected_section.is_repeatable %}shared{% else %}unique{% endif %}">
+              {% if selected_section.is_repeatable %}Общая{% else %}Уникальная{% endif %}
+            </span>
+          </div>
+          <div class="dash-actions mt">
+            {% if can_edit %}
+              {% if selected_section.is_repeatable %}
+                <a class="dash-btn small" href="{% url 'dashboard:shared_section_detail' selected_section.id %}">Изменить секцию</a>
+              {% else %}
+                <a class="dash-btn small" href="{% url 'dashboard:section_edit' selected_section.id %}">Изменить секцию</a>
+              {% endif %}
+              {% if selected_type.card_types %}
+                <a class="dash-btn small primary" href="{% url 'dashboard:card_create' selected_section.id %}">+ Добавить карточку</a>
+              {% endif %}
+            {% endif %}
+            <a class="dash-btn small" href="{% url 'dashboard:section_preview' selected_section.id %}" target="_blank" rel="noopener">Превью секции</a>
+          </div>
+          {% if selected_placement %}
+            <div class="placement-note">
+              <div>
+                <b>На странице «{{ page.title }}»:</b>
+                {% if selected_placement.is_visible %}секция видима{% else %}секция скрыта{% endif %},
+                {% if selected_placement.status == 'published' %}привязка опубликована{% else %}привязка в черновике{% endif %}.
+              </div>
+              {% if can_edit %}<a class="dash-btn small" href="{% url 'dashboard:placement_edit' selected_placement.id %}">Тексты и картинка для этой страницы</a>{% endif %}
+            </div>
+          {% endif %}
+        </div>
+
+        <div class="dash-pane-head">
+          <div>
+            <h3>Карточки секции</h3>
+            <div class="small muted">{% if can_edit and cards %}Перетаскивайте карточки за ⠿, чтобы менять порядок.{% endif %}</div>
+          </div>
+          <span class="dash-badge count">{{ cards|length }}</span>
+        </div>
+        <div class="dash-pane-body">
+          {% if selected_type.card_types %}
+            <div class="card-list"{% if can_edit %} data-sortable data-reorder-kind="cards"
+                 data-reorder-url="{% url 'dashboard:card_reorder' selected_section.id %}"{% endif %}>
+              {% for card in cards %}
+                {% include 'dashboard/partials/card_row.html' with card=card %}
+              {% empty %}
+                <div class="empty">
+                  <p>В этой секции пока нет карточек.</p>
+                  {% if can_edit %}<a class="dash-btn primary" href="{% url 'dashboard:card_create' selected_section.id %}">+ Добавить первую карточку</a>{% endif %}
+                </div>
+              {% endfor %}
+            </div>
+          {% else %}
+            <div class="empty">
+              <p>Это текстовая секция без карточек. Отредактируйте её заголовок, текст и кнопки в настройках секции.</p>
+              {% if can_edit %}
+                {% if selected_section.is_repeatable %}
+                  <a class="dash-btn primary" href="{% url 'dashboard:shared_section_detail' selected_section.id %}">Изменить секцию</a>
+                {% else %}
+                  <a class="dash-btn primary" href="{% url 'dashboard:section_edit' selected_section.id %}">Изменить секцию</a>
+                {% endif %}
+              {% endif %}
+            </div>
+          {% endif %}
+        </div>
+      {% else %}
+        <div class="empty">
+          <p>Выберите секцию в центре, чтобы увидеть и отредактировать её карточки.</p>
+          {% if can_edit %}<a class="dash-btn primary" href="{% url 'dashboard:section_create' page.id %}">+ Добавить секцию</a>{% endif %}
+        </div>
+      {% endif %}
+    </aside>
+  </div>
+{% endblock %}

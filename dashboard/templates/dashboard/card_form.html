@@ -1,0 +1,94 @@
+{% extends 'dashboard/base.html' %}
+{% load static %}
+{% block title %}{% if is_new %}Новая карточка{% else %}Редактирование карточки{% endif %} · {{ card_type.label }}{% endblock %}
+{% block topbar_title %}{% if is_new %}Новая карточка: {{ card_type.label }}{% else %}{{ card.title|default:card_type.label }}{% endif %}{% endblock %}
+{% block crumbs %}
+  <a href="{% url 'dashboard:page_list' %}">Страницы</a> →
+  {% if page %}<a href="{% url 'dashboard:page_editor' page.id %}">{{ page.title }}</a> → {% endif %}
+  {% if section.page_id %}<a href="{% url 'dashboard:page_editor' section.page_id %}?section={{ section.id }}#cards-panel">{{ section.title }}</a>{% else %}<a href="{% url 'dashboard:shared_section_detail' section.id %}">{{ section.title }}</a>{% endif %} →
+  Карточка
+{% endblock %}
+{% block topbar_actions %}
+  {% if page %}<a class="dash-btn" href="{% url 'dashboard:page_editor' page.id %}?section={{ section.id }}#cards-panel">К секции</a>
+  {% else %}<a class="dash-btn" href="{% url 'dashboard:shared_section_detail' section.id %}">К секции</a>{% endif %}
+  {% if card %}<a class="dash-btn" href="{% url 'dashboard:card_preview' card.id %}" target="_blank" rel="noopener">Превью карточки</a>{% endif %}
+{% endblock %}
+{% block content %}
+  <div class="dash-form-page form-with-aside-page">
+    <div class="form-intro">
+      <div>
+        <div class="eyebrow-label">{% if is_new %}Новая карточка{% else %}Редактирование карточки{% endif %}</div>
+        <h2>{{ card_type.label }}</h2>
+        <p>{{ card_type.description }}</p>
+        <div class="small muted">Тип: <span class="mono">{{ card_type.model_name }}</span></div>
+      </div>
+      {% if card %}
+        <div class="current-card-thumb">
+          {% if card.image and card.image.file %}
+            <img src="{{ card.image.file.url }}" alt="{{ card.image_alt|default:card.title }}">
+          {% elif card.image_path %}
+            <img src="{% if '://' in card.image_path or card.image_path|slice:':1' == '/' %}{{ card.image_path }}{% else %}{% static card.image_path %}{% endif %}" alt="{{ card.image_alt|default:card.title }}">
+          {% else %}
+            <span aria-hidden="true">{{ card.icon|default:"▤" }}</span>
+          {% endif %}
+        </div>
+      {% endif %}
+    </div>
+
+    <div class="form-with-aside">
+      <div class="form-main">
+        <div class="dash-message info" style="margin:0 0 14px">
+          Показаны только поля, которые нужны для карточки «{{ card_type.label }}». Остальные технические поля скрыты, чтобы не мешать редактированию.
+        </div>
+
+        <form class="dash-form" method="post" novalidate>
+          {% csrf_token %}
+          <input type="hidden" name="card_type" value="{{ card_type.code }}">
+          {% if form.non_field_errors %}<div class="dash-message error" style="margin:0">{{ form.non_field_errors }}</div>{% endif %}
+
+          {% for group in field_groups %}
+            <div class="form-section">
+              <h3>{{ group.title }}</h3>
+              <div class="form-grid{% if group.title == 'Публикация' %} three{% endif %}">
+                {% for item in group.fields %}
+                  {% include 'dashboard/partials/field.html' with field=item.field full=item.full %}
+                {% endfor %}
+              </div>
+            </div>
+          {% endfor %}
+
+          <div class="form-actions form-sticky">
+            <button class="dash-btn primary" type="submit">{% if is_new %}Создать карточку{% else %}Сохранить изменения{% endif %}</button>
+            <a class="dash-btn" href="{% if page %}{% url 'dashboard:page_editor' page.id %}?section={{ section.id }}#cards-panel{% else %}{% url 'dashboard:shared_section_detail' section.id %}{% endif %}">Отмена</a>
+            {% if card %}<a class="dash-btn" href="{% url 'dashboard:card_preview' card.id %}" target="_blank" rel="noopener">Открыть превью</a>{% endif %}
+          </div>
+        </form>
+      </div>
+
+      <aside class="form-aside">
+        <section class="aside-card">
+          <h3>Где находится карточка</h3>
+          <div class="aside-context">
+            {% if page %}
+              <div class="aside-row"><span>Страница</span><b><a href="{% url 'dashboard:page_editor' page.id %}">{{ page.title }}</a></b></div>
+            {% else %}
+              <div class="aside-row"><span>Раздел</span><b>Общая секция</b></div>
+            {% endif %}
+            <div class="aside-row"><span>Секция</span><b>{{ section.title }}</b></div>
+            <div class="aside-row"><span>Тип карточки</span><b>{{ card_type.label }}</b></div>
+          </div>
+          <div class="dash-actions mt">
+            {% if page %}<a class="dash-btn small" href="{% url 'dashboard:page_editor' page.id %}?section={{ section.id }}#cards-panel">Все карточки секции</a>{% else %}<a class="dash-btn small" href="{% url 'dashboard:shared_section_detail' section.id %}">Все карточки секции</a>{% endif %}
+            {% if card %}<a class="dash-btn small" href="{% url 'dashboard:card_preview' card.id %}" target="_blank" rel="noopener">Превью</a>{% endif %}
+          </div>
+        </section>
+
+        <section class="aside-card aside-tip">
+          <h3>Подсказка</h3>
+          <p>Заполните только те поля, которые должны появиться на сайте. Пустые необязательные поля не будут показываться в карточке.</p>
+          <p>Чтобы карточка появилась на сайте, она должна быть <b>опубликована</b> и <b>видима</b>. Скрытые и черновые карточки видны только в Dashboard.</p>
+        </section>
+      </aside>
+    </div>
+  </div>
+{% endblock %}

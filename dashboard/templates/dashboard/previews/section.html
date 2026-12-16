@@ -1,0 +1,19 @@
+{% if section.placement %}
+  {% if not section.placement.is_visible %}
+    <div class="pv-note warn"><strong>Секция скрыта на этой странице.</strong> {{ section.obj.model_name }} · is_visible = false (PageSection #{{ section.placement.id }}).</div>
+  {% endif %}
+  {% if section.placement.status == 'draft' %}
+    <div class="pv-note draft"><strong>Привязка PageSection в черновике.</strong> Статус привязки: draft.</div>
+  {% endif %}
+{% else %}
+  {% if not section.obj.is_visible %}
+    <div class="pv-note warn"><strong>Секция скрыта.</strong> {{ section.obj.model_name }} · is_visible = false.</div>
+  {% endif %}
+{% endif %}
+{% if section.obj.status == 'draft' %}
+  <div class="pv-note draft"><strong>Секция в черновике.</strong> {{ section.obj.model_name }} · status = draft.</div>
+{% endif %}
+{% if not section.obj.is_visible and section.placement %}
+  <div class="pv-note warn"><strong>Общая секция скрыта.</strong> {{ section.obj.model_name }} · status/is_visible самой секции.</div>
+{% endif %}
+{% include section.preview_template %}

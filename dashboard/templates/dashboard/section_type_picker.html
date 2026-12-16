@@ -1,0 +1,36 @@
+{% extends 'dashboard/base.html' %}
+{% block title %}Добавить секцию{% endblock %}
+{% block topbar_title %}Добавить секцию на страницу «{{ page.title }}»{% endblock %}
+{% block crumbs %}<a href="{% url 'dashboard:page_editor' page.id %}">{{ page.title }}</a> → новая секция{% endblock %}
+{% block topbar_actions %}<a class="dash-btn" href="{% url 'dashboard:page_editor' page.id %}">К странице</a>{% endblock %}
+{% block content %}
+  <div class="dash-message info" style="margin:0 0 16px">
+    Выберите, какой блок добавить на страницу. Секции с пометкой «Только эта страница» принадлежат одной странице.
+    Общие секции («Общая») можно привязать к нескольким страницам — содержимое у них будет одно, а показ на каждой странице настраивается отдельно.
+  </div>
+  <div class="type-grid">
+    {% for row in types %}
+      <article class="type-card {% if row.attached %}is-attached{% endif %}">
+        <div class="row">
+          <h3>{{ row.type.label }}</h3>
+          {% if row.type.repeatable %}<span class="dash-badge shared">Общая</span>{% else %}<span class="dash-badge unique">Только эта страница</span>{% endif %}
+          {% if row.attached %}<span class="dash-badge published">Уже на странице</span>{% endif %}
+        </div>
+        <div class="model">{{ row.type.model_name }}</div>
+        <p>{{ row.type.description }}</p>
+        <div class="actions">
+          {% if row.attached %}
+            <span class="dash-btn small" aria-disabled="true">Уже добавлена на страницу</span>
+          {% else %}
+            <a class="dash-btn small primary" href="{% url 'dashboard:section_create' page.id %}?type={{ row.type.code }}">
+              {% if row.type.repeatable %}Привязать к странице{% else %}Создать секцию{% endif %}
+            </a>
+          {% endif %}
+        </div>
+      </article>
+    {% endfor %}
+  </div>
+  <div class="form-actions mt">
+    <a class="dash-btn" href="{% url 'dashboard:page_editor' page.id %}">Отмена</a>
+  </div>
+{% endblock %}

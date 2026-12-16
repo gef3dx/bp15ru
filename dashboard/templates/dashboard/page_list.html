@@ -1,0 +1,88 @@
+{% extends 'dashboard/base.html' %}
+{% load static %}
+{% block title %}Страницы{% endblock %}
+{% block topbar_title %}Страницы сайта{% endblock %}
+{% block crumbs %}Страницы → Секции → Карточки · управление контентом{% endblock %}
+{% block topbar_actions %}
+  {% if can_edit %}<a class="dash-btn primary" href="{% url 'dashboard:page_create' %}">+ Новая страница</a>{% endif %}
+{% endblock %}
+{% block content %}
+  <div class="dash-stats">
+    <div class="dash-stat"><div class="value">{{ stats.pages }}</div><div class="label">Страниц</div></div>
+    <div class="dash-stat"><div class="value">{{ stats.published_pages }}</div><div class="label">Опубликовано</div></div>
+    <div class="dash-stat"><div class="value">{{ stats.sections }}</div><div class="label">Секций</div></div>
+    <div class="dash-stat"><div class="value">{{ stats.shared_sections }}</div><div class="label">Общих секций</div></div>
+    <div class="dash-stat"><div class="value">{{ stats.cards }}</div><div class="label">Карточек</div></div>
+  </div>
+
+  <div class="page-toolbar">
+    <form class="page-filter" method="get" action="{% url 'dashboard:page_list' %}">
+      <input class="dash-input" type="search" name="q" value="{{ query }}" placeholder="Поиск по названию, коду или адресу…" aria-label="Поиск страниц">
+      <select class="dash-input" name="status" aria-label="Статус страницы">
+        <option value="">Все статусы</option>
+        <option value="published" {% if status == 'published' %}selected{% endif %}>Опубликованные</option>
+        <option value="draft" {% if status == 'draft' %}selected{% endif %}>Черновики</option>
+      </select>
+      <button class="dash-btn" type="submit">Найти</button>
+      {% if query or status %}<a class="dash-btn ghost" href="{% url 'dashboard:page_list' %}">Сбросить</a>{% endif %}
+    </form>
+    <div class="small muted">{% if can_edit %}Перетаскивайте карточки страниц за ⠿, чтобы менять их порядок. {% endif %}Всего найдено: <b>{{ pages|length }}</b></div>
+  </div>
+
+  {% if pages %}
+    <div class="page-grid"{% if can_edit %} data-sortable data-reorder-kind="pages" data-reorder-url="{% url 'dashboard:api_pages_reorder' %}"{% endif %}>
+      {% for page in pages %}
+        <article class="page-card"{% if can_edit %} data-drag-id="{{ page.id }}" data-kind="page" data-search-text="{{ page.title }} {{ page.slug }} {{ page.path }}"{% endif %}>
+          <div class="page-card-top">
+            <div class="page-thumb">
+              {% if page.og_image and page.og_image.file %}
+                <img src="{{ page.og_image.file.url }}" alt="" loading="lazy">
+              {% elif page.og_image_path %}
+                <img src="{% if '://' in page.og_image_path or page.og_image_path|slice:':1' == '/' %}{{ page.og_image_path }}{% else %}{% static page.og_image_path %}{% endif %}" alt="" loading="lazy">
+              {% else %}
+                <span>{{ page.title|slice:":1" }}</span>
+              {% endif %}
+            </div>
+            <div class="page-card-heading">
+              <a class="page-card-title" href="{% url 'dashboard:page_editor' page.id %}">{{ page.title }}</a>
+              <div class="page-card-path">{{ page.path }}</div>
+            </div>
+            {% if can_edit %}<div class="drag-handle" title="Перетащите, чтобы изменить порядок страниц">⠿</div>{% endif %}
+          </div>
+
+          <div class="page-card-meta">
+            {% if page.status == 'published' %}<span class="dash-badge published">Опубликована</span>{% else %}<span class="dash-badge draft">Черновик</span>{% endif %}
+            {% if not page.is_visible %}<span class="dash-badge hidden">Скрыта</span>{% endif %}
+            {% if page.seo_title and page.seo_description %}<span class="dash-badge published">SEO готово</span>{% else %}<span class="dash-badge draft">SEO не заполнено</span>{% endif %}
+            <span class="dash-badge unique">{{ page.section_count|default:0 }} своих секций</span>
+            {% if page.placement_count %}<span class="dash-badge shared">{{ page.placement_count }} общих</span>{% endif %}
+          </div>
+
+          {% if page.description %}<p class="page-card-desc">{{ page.description|truncatechars:120 }}</p>{% endif %}
+
+          <div class="page-card-foot">
+            <span class="small muted">Обновлено {{ page.updated_at|date:"d.m.Y H:i" }}</span>
+            <div class="dash-actions">
+              <a class="dash-btn small primary" href="{% url 'dashboard:page_editor' page.id %}">Редактировать</a>
+              <a class="dash-btn small" href="{% url 'dashboard:preview_page' page.id %}" target="_blank" rel="noopener">Превью</a>
+              {% if can_edit %}<a class="dash-btn small" href="{% url 'dashboard:page_edit' page.id %}">Настройки</a>{% endif %}
+            </div>
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="dash-pane">
+      <div class="empty">
+        <p>{% if query or status %}По вашему запросу страницы не найдены.{% else %}Страниц пока нет.{% endif %}</p>
+        {% if query or status %}<a class="dash-btn" href="{% url 'dashboard:page_list' %}">Сбросить фильтр</a>{% endif %}
+      </div>
+    </div>
+  {% endif %}
+
+  <div class="page-list-links">
+    <a class="dash-btn" href="{% url 'dashboard:shared_sections' %}">Общие секции</a>
+    <a class="dash-btn" href="{% url 'dashboard:media_library' %}">Медиатека</a>
+    {% if stats.drafts %}<span class="dash-message draft" style="margin:0">Черновиков и неопубликованных элементов: {{ stats.drafts }}.</span>{% endif %}
+  </div>
+{% endblock %}

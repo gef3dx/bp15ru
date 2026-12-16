@@ -1,0 +1,138 @@
+﻿{% load static %}<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Превью{% endblock %} — БЮРО путешествий</title>
+  <link rel="icon" href="{% static 'images/mark.png' %}">
+  <link rel="stylesheet" href="{% static 'css/styles.css' %}?v=20261216-fonts">
+  <link rel="stylesheet" href="{% static 'css/refinement.css' %}?v=20261216-fonts">
+  <style>
+    /* Preview-only adjustments: show all editorial content without the public reveal/tab JS. */
+    .reveal, .reveal.will-reveal:not(.in) { opacity: 1 !important; transform: none !important; }
+    .tab-panel { display: block !important; }
+    .pv-bar {
+      position: fixed; z-index: 4000; top: 0; left: 0; right: 0; min-height: 46px;
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+      padding: 7px 18px; background: #16222b; color: #fff; font-family: Montserrat, Arial, sans-serif;
+      font-size: 12px; line-height: 1.35; box-shadow: 0 2px 12px rgba(0, 0, 0, .18);
+    }
+    .pv-bar-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
+    .pv-bar-mark {
+      display: inline-flex; align-items: center; padding: 3px 8px; border-radius: 999px;
+      background: #2e7d6b; font-size: 10px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase;
+    }
+    .pv-bar-title { font-weight: 600; }
+    .pv-bar-meta { opacity: .68; }
+    .pv-bar-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+    .pv-bar-actions a {
+      color: #fff; text-decoration: none; border: 1px solid rgba(255, 255, 255, .3);
+      border-radius: 999px; padding: 6px 12px; font-size: 11px; white-space: nowrap;
+    }
+    .pv-bar-actions a:hover { background: rgba(255, 255, 255, .1); }
+    .pv-badge {
+      display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px;
+      font-size: 10px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase;
+    }
+    .pv-badge.published { background: rgba(46, 125, 107, .35); color: #d7f4ec; }
+    .pv-badge.draft { background: rgba(183, 121, 31, .35); color: #ffe4b8; }
+    .pv-badge.hidden { background: rgba(190, 70, 70, .35); color: #ffd5d5; }
+
+    /* Shift the fixed public header below the preview toolbar. */
+    body.pv-page .header, body.pv-solo .header { top: 46px; }
+    body.pv-solo main { padding-top: 150px; }
+    body.pv-card .header, body.pv-card .footer { display: none; }
+    body.pv-card main { padding: 86px 24px 60px; min-height: 100vh; }
+    body.pv-card { background: #f4f0e8; }
+    .pv-card-stage { max-width: 980px; margin: 0 auto; }
+    .pv-card-stage > * { max-width: 100%; }
+
+    /* Section state banners. */
+    .pv-note {
+      font-family: Montserrat, Arial, sans-serif; font-size: 12px; line-height: 1.4;
+      margin: 0; padding: 9px 18px; background: #fff4df; color: #6c4708;
+      border-top: 1px solid #eddcb8; border-bottom: 1px solid #eddcb8;
+    }
+    .pv-note.warn { background: #fbe4e4; color: #7f2020; border-color: #edc5c5; }
+    .pv-note.draft { background: #fff4df; color: #6c4708; }
+    .pv-note strong { font-weight: 600; }
+
+    /* Card state annotations. */
+    [data-pv-state~="draft"], [data-pv-state~="hidden"] { position: relative; }
+    [data-pv-state~="hidden"] { opacity: .68; filter: saturate(.55); }
+    [data-pv-state~="draft"]::after, [data-pv-state~="hidden"]::before {
+      position: absolute; z-index: 20; top: 10px; left: 10px; padding: 3px 7px;
+      border-radius: 5px; font-family: Montserrat, Arial, sans-serif; font-size: 9px;
+      font-weight: 700; letter-spacing: .1em; text-transform: uppercase; line-height: 1.4;
+      pointer-events: none;
+    }
+    [data-pv-state~="hidden"]::before { content: 'скрыта'; background: #8f2d2d; color: #fff; }
+    [data-pv-state~="draft"]::after { content: 'draft'; background: #9a6512; color: #fff; }
+    [data-pv-state~="hidden"][data-pv-state~="draft"]::before { content: 'скрыта · draft'; }
+
+    /* Static form mock in contacts preview. */
+    .pv-static-form .field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .pv-static-form .field { display: grid; gap: 6px; }
+    .pv-static-form .field.full { grid-column: 1 / -1; }
+    .pv-static-form label { font-size: 12px; color: #5d6870; }
+    .pv-static-form input, .pv-static-form select, .pv-static-form textarea {
+      width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid #d5d9da;
+      border-radius: 10px; background: #fff; color: #16222b;
+    }
+    .pv-static-form .consent { display: flex; align-items: flex-start; gap: 8px; margin-top: 14px; }
+    .pv-static-form .consent input { width: auto; min-height: 0; margin-top: 3px; }
+    .pv-flag-inline {
+      display: inline-flex; align-items: center; gap: 6px; margin-bottom: 12px; padding: 4px 10px;
+      border-radius: 999px; background: #fff4df; color: #6c4708; font-size: 11px; font-weight: 600;
+    }
+    .pv-empty {
+      padding: 28px; border: 1px dashed #c8cfd2; border-radius: 18px; color: #68737a;
+      font-family: Montserrat, Arial, sans-serif; font-size: 13px; text-align: center;
+    }
+    @media (max-width: 720px) {
+      .pv-bar { align-items: flex-start; flex-direction: column; gap: 6px; }
+      body.pv-page .header, body.pv-solo .header { top: 76px; }
+      body.pv-solo main { padding-top: 190px; }
+      .pv-static-form .field-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+  {% block head %}{% endblock %}
+</head>
+<body data-page="{% block data_page %}{{ page.slug|default:'' }}{% endblock %}" class="{% block body_class %}pv-page{% endblock %}">
+  <div class="pv-bar" role="toolbar" aria-label="Панель предпросмотра">
+    <div class="pv-bar-left">
+      <span class="pv-bar-mark">Превью</span>
+      <span class="pv-bar-title">{% block preview_title %}Контент{% endblock %}</span>
+      <span class="pv-bar-meta">{% block preview_meta %}{% endblock %}</span>
+      {% block preview_badges %}{% endblock %}
+    </div>
+    <div class="pv-bar-actions">{% block preview_actions %}{% endblock %}</div>
+  </div>
+
+  {% block chrome %}
+  <header class="header {% block header_class %}{% endblock %}">
+    <div class="container">
+      <a class="brand" href="/">
+        <img alt="БЮРО путешествий" class="logo-white" src="{% static 'images/logo-white.png' %}" width="1095" height="650">
+        <img alt="БЮРО путешествий" class="logo-color" src="{% static 'images/logo-color.png' %}" width="1095" height="650">
+      </a>
+      {% with current=page.path %}
+      <nav aria-label="Основная навигация" class="nav">
+        <a class="{% if current == '/bureau/' %}active{% endif %}" {% if current == '/bureau/' %}aria-current="page"{% endif %} href="/bureau/">БЮРО</a>
+        <a class="{% if current == '/ossetia/' %}active{% endif %}" {% if current == '/ossetia/' %}aria-current="page"{% endif %} href="/ossetia/">Об Осетии</a>
+        <a class="{% if current == '/dmc-mice/' %}active{% endif %}" {% if current == '/dmc-mice/' %}aria-current="page"{% endif %} href="/dmc-mice/">DMC и MICE</a>
+        <a class="{% if current == '/programs/' %}active{% endif %}" {% if current == '/programs/' %}aria-current="page"{% endif %} href="/programs/">Программы</a>
+        <a class="{% if current == '/exclusive/' %}active{% endif %}" {% if current == '/exclusive/' %}aria-current="page"{% endif %} href="/exclusive/">Эксклюзив</a>
+        <a class="{% if current == '/contacts/' %}active{% endif %}" {% if current == '/contacts/' %}aria-current="page"{% endif %} href="/contacts/">Контакты</a>
+      </nav>
+      {% endwith %}
+      <a class="btn header-cta" href="#">Подобрать программу</a>
+    </div>
+  </header>
+  {% endblock %}
+
+  <main id="main-content">{% block content %}{% endblock %}</main>
+
+  {% block footer %}{% include 'website/includes/footer.html' %}{% endblock %}
+</body>
+</html>

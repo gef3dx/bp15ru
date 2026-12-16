@@ -1,140 +1,165 @@
 from django.contrib import admin
+from django.db.models import Count
 
-from .models import (
-    FooterLink,
-    Hotel,
-    NavigationItem,
-    Page,
-    RouteNode,
-    Section,
-    SiteSettings,
-    SocialLink,
-    TimelineStep,
-    TripFormat,
-    FeatureItem,
-)
+from .models import Card, MediaAsset, Page, PageSection, Section
+
+admin.site.site_header = "БЮРО путешествий — контент и заявки"
+admin.site.site_title = "БЮРО путешествий"
+admin.site.index_title = "Управление контентом и заявками"
 
 
-@admin.register(SiteSettings)
-class SiteSettingsAdmin(admin.ModelAdmin):
-    fields = (
-        "site_title",
-        "tagline",
-        "meta_description",
-        "theme_color",
-        "logo",
-        "favicon",
-        "phone",
-        "email",
-        "address",
-        "office_room",
-        "yandex_maps_url",
-        "copyright_text",
-        "region_text",
-        "is_maintenance",
-    )
-    list_display = ("site_title", "phone", "email", "updated_at")
-    readonly_fields = ("updated_at",)
-
-    def has_add_permission(self, request):
-        # Синглтон: нельзя создать вторую строку.
-        return not self.model.objects.exists()
-
-    def has_delete_permission(self, request, obj=None):
-        return False
+class CardInline(admin.TabularInline):
+    model = Card
+    extra = 0
+    fields = ("order", "card_type", "title", "status", "is_visible")
+    ordering = ("order", "id")
+    show_change_link = True
 
 
-@admin.register(NavigationItem)
-class NavigationItemAdmin(admin.ModelAdmin):
-    list_display = ("label", "url", "order", "is_active", "opens_new_tab")
-    list_editable = ("order", "is_active")
-    list_filter = ("is_active",)
-    search_fields = ("label", "url")
+class PageSectionInline(admin.TabularInline):
+    model = PageSection
+    fk_name = "page"
+    extra = 0
+    fields = ("order", "section", "status", "is_visible")
+    ordering = ("order", "id")
+    autocomplete_fields = ("section",)
+    show_change_link = True
+
+
+class UniqueSectionInline(admin.TabularInline):
+    model = Section
+    fk_name = "page"
+    extra = 0
+    fields = ("order", "section_type", "title", "status", "is_visible")
+    ordering = ("order", "id")
+    show_change_link = True
 
 
 @admin.register(Page)
 class PageAdmin(admin.ModelAdmin):
-    list_display = ("slug", "title", "is_active", "updated_at")
-    list_editable = ("is_active",)
-    list_filter = ("is_active",)
-    search_fields = ("slug", "title", "meta_title")
+    list_display = ("id", "title", "path", "status", "order", "is_visible", "sections_count", "updated_at")
+    list_filter = ("status", "is_visible")
+    search_fields = ("title", "slug", "path", "seo_title", "seo_description")
+    list_editable = ("order", "is_visible")
+    ordering = ("order", "id")
+    inlines = (UniqueSectionInline, PageSectionInline)
+    readonly_fields = ("created_at", "updated_at", "created_by", "updated_by")
     fieldsets = (
-        (None, {"fields": ("slug", "title", "is_active")}),
-        ("SEO", {"fields": ("meta_title", "meta_description"), "classes": ("collapse",)}),
-        (
-            "Герой",
-            {
-                "fields": (
-                    "hero_image",
-                    "hero_eyebrow",
-                    "hero_heading",
-                    "hero_lead",
-                    "hero_cta_label",
-                    "hero_cta_url",
-                )
-            },
-        ),
+        ("Страница", {"fields": ("title", "slug", "path", "nav_label", "description")}),
+        ("SEO", {"fields": ("seo_title", "seo_description", "og_image", "og_image_path")}),
+        ("Публикация", {"fields": ("status", "order", "is_visible")}),
+        ("Служебные поля", {"fields": ("created_at", "updated_at", "created_by", "updated_by")}),
     )
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).annotate(
+            _sections_count=Count("sections", distinct=True),
+        )
+
+    @admin.display(description="Секций")
+    def sections_count(self, obj):
+        return obj._sections_count
+
+    def save_model(self, request, obj, form, change):
+        if not obj.created_by_id:
+            obj.created_by = request.user
+        obj.updated_by = request.user
+        super().save_model(request, obj, form, change)
 
 
 @admin.register(Section)
 class SectionAdmin(admin.ModelAdmin):
-    list_display = ("page", "kind", "heading", "order", "is_active")
-    list_editable = ("order", "is_active")
-    list_filter = ("page", "kind", "is_active")
-    search_fields = ("heading", "lead")
+    list_display = ("id", "model_name", "title", "page", "status", "order", "is_visible", "is_repeatable", "cards_count")
+    list_filter = ("section_type", "is_repeatable", "status", "is_visible", "theme")
+    search_fields = ("title", "subtitle", "description", "eyebrow")
+    list_editable = ("order", "is_visible")
+    ordering = ("order", "id")
+    inlines = (CardInline,)
+    autocomplete_fields = ("page", "image", "background_image")
+    readonly_fields = ("created_at", "updated_at", "created_by", "updated_by")
+    fieldsets = (
+        ("Основное", {"fields": ("section_type", "page", "title", "subtitle", "description", "eyebrow")}),
+        ("CTA", {"fields": ("cta_label", "cta_url", "secondary_cta_label", "secondary_cta_url")}),
+        ("Медиа", {"fields": ("image", "image_path", "image_alt", "background_image", "background_image_path")}),
+        ("Отображение", {"fields": ("theme", "layout", "columns", "anchor", "display_settings")}),
+        ("Публикация", {"fields": ("status", "order", "is_visible")}),
+        ("Служебные поля", {"fields": ("created_at", "updated_at", "created_by", "updated_by")}),
+    )
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).annotate(_cards_count=Count("cards", distinct=True))
+
+    @admin.display(description="Карточек")
+    def cards_count(self, obj):
+        return obj._cards_count
+
+    @admin.display(description="Модель")
+    def model_name(self, obj):
+        return obj.model_name
+
+    def save_model(self, request, obj, form, change):
+        if not obj.created_by_id:
+            obj.created_by = request.user
+        obj.updated_by = request.user
+        super().save_model(request, obj, form, change)
 
 
-@admin.register(FeatureItem)
-class FeatureItemAdmin(admin.ModelAdmin):
-    list_display = ("section", "heading", "order")
-    list_editable = ("order",)
-    list_filter = ("section",)
-    search_fields = ("heading", "text")
-    autocomplete_fields = ("section",)
+@admin.register(PageSection)
+class PageSectionAdmin(admin.ModelAdmin):
+    list_display = ("id", "page", "section", "order", "status", "is_visible")
+    list_filter = ("status", "is_visible", "page")
+    search_fields = ("page__title", "section__title")
+    autocomplete_fields = ("page", "section")
+    readonly_fields = ("created_at", "updated_at", "created_by", "updated_by")
+
+    def save_model(self, request, obj, form, change):
+        if not obj.created_by_id:
+            obj.created_by = request.user
+        obj.updated_by = request.user
+        super().save_model(request, obj, form, change)
 
 
-@admin.register(Hotel)
-class HotelAdmin(admin.ModelAdmin):
-    list_display = ("name", "category", "section", "order")
-    list_editable = ("order",)
-    list_filter = ("category", "section")
-    search_fields = ("name", "chips")
+@admin.register(Card)
+class CardAdmin(admin.ModelAdmin):
+    list_display = ("id", "model_name", "title", "section", "status", "order", "is_visible")
+    list_filter = ("card_type", "status", "is_visible")
+    search_fields = ("title", "subtitle", "text", "category", "group_label")
+    list_editable = ("order", "is_visible")
+    ordering = ("order", "id")
+    autocomplete_fields = ("section", "image")
+    readonly_fields = ("created_at", "updated_at", "created_by", "updated_by")
+    fieldsets = (
+        ("Основное", {"fields": ("card_type", "section", "title", "subtitle", "text", "eyebrow")}),
+        ("Медиа", {"fields": ("image", "image_path", "image_alt", "icon")}),
+        ("Числа и цена", {"fields": ("value", "label", "price", "price_note")}),
+        ("Ссылка", {"fields": ("link_label", "link_url")}),
+        ("Категории", {"fields": ("group_label", "duration", "category", "badge", "note", "bullets", "tags")}),
+        ("Схема маршрута", {"fields": ("map_x", "map_y")}),
+        ("Дополнительно", {"fields": ("config",)}),
+        ("Публикация", {"fields": ("status", "order", "is_visible")}),
+        ("Служебные поля", {"fields": ("created_at", "updated_at", "created_by", "updated_by")}),
+    )
+
+    @admin.display(description="Модель")
+    def model_name(self, obj):
+        return obj.model_name
+
+    def save_model(self, request, obj, form, change):
+        if not obj.created_by_id:
+            obj.created_by = request.user
+        obj.updated_by = request.user
+        super().save_model(request, obj, form, change)
 
 
-@admin.register(RouteNode)
-class RouteNodeAdmin(admin.ModelAdmin):
-    list_display = ("title", "route_key", "x", "y", "is_active", "order")
-    list_editable = ("x", "y", "is_active", "order")
-    list_filter = ("is_active", "section")
-    search_fields = ("title", "route_key")
+@admin.register(MediaAsset)
+class MediaAssetAdmin(admin.ModelAdmin):
+    list_display = ("id", "title", "kind", "folder", "size", "created_at")
+    list_filter = ("kind", "folder")
+    search_fields = ("title", "alt", "caption", "folder")
+    readonly_fields = ("size", "created_at", "updated_at", "created_by", "updated_by")
 
-
-@admin.register(TripFormat)
-class TripFormatAdmin(admin.ModelAdmin):
-    list_display = ("name", "order", "is_active")
-    list_editable = ("order", "is_active")
-    search_fields = ("name",)
-
-
-@admin.register(TimelineStep)
-class TimelineStepAdmin(admin.ModelAdmin):
-    list_display = ("number", "title", "section", "order")
-    list_editable = ("order",)
-    list_filter = ("section",)
-    search_fields = ("title", "description")
-
-
-@admin.register(FooterLink)
-class FooterLinkAdmin(admin.ModelAdmin):
-    list_display = ("label", "url", "group", "order", "opens_new_tab")
-    list_editable = ("order",)
-    list_filter = ("group",)
-    search_fields = ("label", "url")
-
-
-@admin.register(SocialLink)
-class SocialLinkAdmin(admin.ModelAdmin):
-    list_display = ("platform", "url", "order")
-    list_editable = ("order",)
-    search_fields = ("platform", "url")
+    def save_model(self, request, obj, form, change):
+        if not obj.created_by_id:
+            obj.created_by = request.user
+        obj.updated_by = request.user
+        super().save_model(request, obj, form, change)

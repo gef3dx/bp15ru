@@ -1,0 +1,37 @@
+{% extends 'dashboard/preview_base.html' %}
+{% block title %}Превью страницы · {{ page.title }}{% endblock %}
+{% block preview_title %}{{ page.title }}{% endblock %}
+{% block preview_meta %}{{ page.path }}{% endblock %}
+{% block preview_badges %}
+  {% if page.status == 'published' %}<span class="pv-badge published">Опубликована</span>{% else %}<span class="pv-badge draft">Черновик</span>{% endif %}
+  {% if not page.is_visible %}<span class="pv-badge hidden">Скрыта</span>{% endif %}
+{% endblock %}
+{% block preview_actions %}
+  <a href="{% url 'dashboard:page_list' %}">Все страницы</a>
+  <a href="{% url 'dashboard:page_editor' page.id %}">Редактор страницы</a>
+  <a href="{% url 'dashboard:page_edit' page.id %}">Настройки / SEO</a>
+{% endblock %}
+{% block head %}
+  <meta name="description" content="{{ page.seo_description }}">
+  <meta property="og:title" content="{{ page.seo_title|default:page.title }}">
+  <meta property="og:description" content="{{ page.seo_description }}">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="ru_RU">
+{% endblock %}
+{% block content %}
+  {% if not page.is_visible or page.status == 'draft' %}
+    <div class="pv-note warn">
+      <strong>Страница не опубликована или скрыта.</strong>
+      {% if page.status == 'draft' %}Статус: черновик.{% endif %}
+      {% if not page.is_visible %}is_visible = false.{% endif %}
+      Такой блок не показывается посетителям публичного сайта.
+    </div>
+  {% endif %}
+  {% for section in sections %}
+    {% include 'dashboard/previews/section.html' with section=section %}
+  {% empty %}
+    <section class="section">
+      <div class="container"><div class="pv-empty">На странице пока нет секций.</div></div>
+    </section>
+  {% endfor %}
+{% endblock %}

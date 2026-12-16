@@ -1,0 +1,22 @@
+[project]
+name = "bp15ru"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "gef3dx", email = "gef3dx@gmail.com" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "django>=6.1.4",
+    "dotenv>=0.9.9",
+    "pillow>=13.0.0",
+    "whitenoise>=6.12.0,<7",
+]
+
+[project.scripts]
+bp15ru = "bp15ru:main"
+
+[build-system]
+requires = ["uv_build>=0.13.7,<0.14.0"]
+build-backend = "uv_build"

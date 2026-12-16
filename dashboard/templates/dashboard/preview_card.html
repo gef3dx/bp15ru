@@ -1,0 +1,30 @@
+{% extends 'dashboard/preview_base.html' %}
+{% block title %}Превью карточки · {{ card.model_name }}{% endblock %}
+{% block body_class %}pv-card{% endblock %}
+{% block header_class %}light-page{% endblock %}
+{% block data_page %}{{ page.slug|default:'' }}{% endblock %}
+{% block preview_title %}{{ card.model_name }}{% endblock %}
+{% block preview_meta %}
+  {{ section.model_name }}{% if page %} · {{ page.title }}{% endif %} · {{ card.title|default:"Без заголовка" }}
+{% endblock %}
+{% block preview_badges %}
+  {% if card.status == 'published' %}<span class="pv-badge published">Опубликована</span>{% else %}<span class="pv-badge draft">Черновик</span>{% endif %}
+  {% if not card.is_visible %}<span class="pv-badge hidden">Скрыта</span>{% endif %}
+{% endblock %}
+{% block preview_actions %}
+  {% if card.section.page_id %}
+    <a href="{% url 'dashboard:page_editor' card.section.page_id %}?section={{ section.id }}">К секции</a>
+  {% else %}
+    <a href="{% url 'dashboard:shared_section_detail' section.id %}">К общей секции</a>
+  {% endif %}
+  <a href="{% url 'dashboard:card_edit' card.id %}">Редактировать карточку</a>
+{% endblock %}
+{% block footer %}{% endblock %}
+{% block content %}
+  <div class="pv-card-stage">
+    {% if section.status == 'draft' or not section.is_visible %}
+      <div class="pv-flag-inline">Секция «{{ section.title }}» сейчас в черновике или скрыта — карточка показана для предпросмотра.</div>
+    {% endif %}
+    {% include 'dashboard/previews/card.html' with card=payload %}
+  </div>
+{% endblock %}

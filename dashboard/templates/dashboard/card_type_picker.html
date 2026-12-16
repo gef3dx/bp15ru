@@ -1,0 +1,28 @@
+{% extends 'dashboard/base.html' %}
+{% block title %}Добавить карточку{% endblock %}
+{% block topbar_title %}Добавить карточку{% endblock %}
+{% block crumbs %}
+  {% if section.page_id %}<a href="{% url 'dashboard:page_editor' section.page_id %}?section={{ section.id }}#cards-panel">{{ section.title }}</a>{% else %}<a href="{% url 'dashboard:shared_section_detail' section.id %}">{{ section.title }}</a>{% endif %} → новая карточка
+{% endblock %}
+{% block topbar_actions %}
+  {% if section.page_id %}<a class="dash-btn" href="{% url 'dashboard:page_editor' section.page_id %}?section={{ section.id }}#cards-panel">К секции</a>
+  {% else %}<a class="dash-btn" href="{% url 'dashboard:shared_section_detail' section.id %}">К секции</a>{% endif %}
+{% endblock %}
+{% block content %}
+  <div class="dash-message info" style="margin:0 0 16px">
+    Выберите, какую карточку добавить в секцию «<strong>{{ section.title }}</strong>».
+    После выбора откроется форма только с нужными для этого типа полями.
+  </div>
+  <div class="type-grid">
+    {% for item in choices %}
+      <article class="type-card">
+        <h3>{{ item.label }}</h3>
+        <div class="model">{{ item.model_name }}</div>
+        <p>{{ item.description }}</p>
+        <div class="actions">
+          <a class="dash-btn small primary" href="{% url 'dashboard:card_create' section.id %}?type={{ item.code }}">Добавить карточку</a>
+        </div>
+      </article>
+    {% endfor %}
+  </div>
+{% endblock %}

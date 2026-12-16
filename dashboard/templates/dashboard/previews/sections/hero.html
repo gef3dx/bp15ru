@@ -1,0 +1,37 @@
+{% with e=section.effective %}
+<section class="hero{% if section.obj.section_type != 'home_hero' %} short{% endif %}" {% if e.anchor %}id="{{ e.anchor }}"{% endif %}>
+  <div class="hero-media">
+    {% if section.background_url %}
+      <img alt="{{ section.obj.image_alt }}" fetchpriority="high" src="{{ section.background_url }}">
+    {% elif section.image_url %}
+      <img alt="{{ section.obj.image_alt }}" fetchpriority="high" src="{{ section.image_url }}">
+    {% endif %}
+  </div>
+  <div class="container hero-content">
+    {% if e.eyebrow %}<div class="eyebrow light">{{ e.eyebrow }}</div>{% endif %}
+    <h1>{{ e.title }}</h1>
+    {% if e.subtitle %}<p class="lead">{{ e.subtitle }}</p>{% endif %}
+    <div class="hero-actions">
+      {% if e.cta_label %}
+        <a class="btn light" href="{{ e.cta_url|default:'#' }}"{% if not e.cta_url or e.cta_url == '#' %} data-open-form=""{% endif %}>{{ e.cta_label }} <span class="arrow">→</span></a>
+      {% endif %}
+      {% if e.secondary_cta_label %}
+        <a class="btn outline" href="{{ e.secondary_cta_url|default:'#' }}">{{ e.secondary_cta_label }}</a>
+      {% endif %}
+    </div>
+    {% if section.obj.section_type != 'home_hero' and section.cards %}
+      <div class="hero-pills">
+        {% for card in section.cards %}{% include 'dashboard/previews/card.html' with card=card %}{% endfor %}
+      </div>
+    {% endif %}
+  </div>
+  {% if section.obj.section_type == 'home_hero' %}
+    <div class="scroll-cue">Исследовать</div>
+    {% if section.cards %}
+      <div class="trust-dock">
+        {% for card in section.cards %}{% include 'dashboard/previews/card.html' with card=card %}{% endfor %}
+      </div>
+    {% endif %}
+  {% endif %}
+</section>
+{% endwith %}

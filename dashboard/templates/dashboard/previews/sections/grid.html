@@ -1,0 +1,308 @@
+{% with e=section.effective t=section.obj.section_type %}
+
+{% if t == 'home_trust' %}
+  <section class="section" {% if e.anchor %}id="{{ e.anchor }}"{% endif %}>
+    <div class="container">
+      <div class="section-head reveal">
+        <div>
+          {% if e.eyebrow %}<div class="eyebrow">{{ e.eyebrow }}</div>{% endif %}
+          <h2>{{ e.title }}</h2>
+        </div>
+        {% if e.subtitle %}<p>{{ e.subtitle }}</p>{% endif %}
+      </div>
+      <div class="grid-5">
+        {% for card in section.cards %}{% include 'dashboard/previews/card.html' with card=card %}{% endfor %}
+      </div>
+    </div>
+  </section>
+
+{% elif t == 'home_formats' %}
+  <section class="section stone" {% if e.anchor %}id="{{ e.anchor }}"{% endif %}>
+    <div class="container">
+      <div class="section-head reveal">
+        <div>
+          {% if e.eyebrow %}<div class="eyebrow">{{ e.eyebrow }}</div>{% endif %}
+          <h2>{{ e.title }}</h2>
+        </div>
+        {% if e.subtitle %}<p>{{ e.subtitle }}</p>{% endif %}
+      </div>
+      {% regroup section.cards by obj.card_type as format_groups %}
+      {% for group in format_groups %}
+        {% if group.grouper == 'home_format_card' %}
+          <div class="mosaic">
+            {% for card in group.list %}
+              {% if forloop.first %}
+                {% include 'dashboard/previews/card.html' with card=card %}
+              {% else %}
+                {% if forloop.counter == 2 %}<div class="mosaic-right">{% endif %}
+                {% include 'dashboard/previews/card.html' with card=card %}
+                {% if forloop.last %}</div>{% endif %}
+              {% endif %}
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endfor %}
+      {% for group in format_groups %}
+        {% if group.grouper == 'home_format_note_card' %}
+          <div class="grid-3" style="margin-top:20px">
+            {% for card in group.list %}{% include 'dashboard/previews/card.html' with card=card %}{% endfor %}
+          </div>
+        {% endif %}
+      {% endfor %}
+    </div>
+  </section>
+
+{% elif t == 'home_routes' %}
+  <section class="section" {% if e.anchor %}id="{{ e.anchor }}"{% endif %}>
+    <div class="container">
+      <div class="section-head reveal">
+        <div>
+          {% if e.eyebrow %}<div class="eyebrow">{{ e.eyebrow }}</div>{% endif %}
+          <h2>{{ e.title }}</h2>
+        </div>
+        {% if e.subtitle %}<p>{{ e.subtitle }}</p>{% endif %}
+      </div>
+      <div class="carousel" data-carousel="">
+        <div class="rail">
+          {% for card in section.cards %}{% include 'dashboard/previews/card.html' with card=card %}{% endfor %}
+        </div>
+        <div class="carousel-controls">
+          <button aria-label="Назад" class="round-btn" type="button">←</button>
+          <button aria-label="Вперед" class="round-btn" type="button">→</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+{% elif t == 'bureau_directions' %}
+  <section class="section stone" {% if e.anchor %}id="{{ e.anchor }}"{% endif %}>
+    <div class="container">
+      <div class="section-head reveal">
+        <div>
+          {% if e.eyebrow %}<div class="eyebrow">{{ e.eyebrow }}</div>{% endif %}
+          <h2>{{ e.title }}</h2>
+        </div>
+        {% if e.subtitle %}<p>{{ e.subtitle }}</p>{% endif %}
+      </div>
+      <div class="grid-4">
+        {% for card in section.cards %}{% include 'dashboard/previews/card.html' with card=card %}{% endfor %}
+      </div>
+    </div>
+  </section>
+
+{% elif t == 'bureau_advantages' %}
+  <section class="section" {% if e.anchor %}id="{{ e.anchor }}"{% endif %}>
+    <div class="container">
+      <div class="section-head reveal">
+        <div>
+          {% if e.eyebrow %}<div class="eyebrow">{{ e.eyebrow }}</div>{% endif %}
+          <h2>{{ e.title }}</h2>
+        </div>
+        {% if e.subtitle %}<p>{{ e.subtitle }}</p>{% endif %}
+      </div>
+      <div class="grid-5">
+        {% for card in section.cards %}{% include 'dashboard/previews/card.html' with card=card %}{% endfor %}
+      </div>
+    </div>
+  </section>
+
+{% elif t == 'ossetia_attractions' %}
+  <section class="section" {% if e.anchor %}id="{{ e.anchor }}"{% endif %}>
+    <div class="container">
+      <div class="section-head reveal">
+        <div>
+          {% if e.eyebrow %}<div class="eyebrow">{{ e.eyebrow }}</div>{% endif %}
+          <h2>{{ e.title }}</h2>
+        </div>
+        {% if e.subtitle %}<p>{{ e.subtitle }}</p>{% endif %}
+      </div>
+      <div class="grid-5">
+        {% for card in section.cards %}{% include 'dashboard/previews/card.html' with card=card %}{% endfor %}
+      </div>
+    </div>
+  </section>
+
+{% elif t == 'ossetia_hotels' %}
+  <section class="section stone" {% if e.anchor %}id="{{ e.anchor }}"{% endif %}>
+    <div class="container">
+      <div class="section-head reveal">
+        <div>
+          {% if e.eyebrow %}<div class="eyebrow">{{ e.eyebrow }}</div>{% endif %}
+          <h2>{{ e.title }}</h2>
+        </div>
+        {% if e.subtitle %}<p>{{ e.subtitle }}</p>{% endif %}
+      </div>
+      {% regroup section.cards by obj.group_label as hotel_groups %}
+      <div data-tabs="">
+        <div aria-label="Объекты размещения" class="tabs" role="tablist">
+          {% for group in hotel_groups %}
+            <button aria-selected="{% if forloop.first %}true{% else %}false{% endif %}" class="tab{% if forloop.first %} active{% endif %}" id="pv-hotel-tab-{{ forloop.counter }}" role="tab" type="button">{{ group.grouper|default:"Отели" }}</button>
+          {% endfor %}
+        </div>
+        {% for group in hotel_groups %}
+          <div aria-labelledby="pv-hotel-tab-{{ forloop.counter }}" class="tab-panel active" id="pv-hotel-group-{{ forloop.counter }}" role="tabpanel">
+            <div class="grid-4">
+              {% for card in group.list %}{% include 'dashboard/previews/card.html' with card=card %}{% endfor %}
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+{% elif t == 'ossetia_gastronomy' %}
+  <section class="section terracotta" {% if e.anchor %}id="{{ e.anchor }}"{% endif %}>
+    <div class="container">
+      <div class="wide-photo reveal" style="min-height:640px">
+        {% if section.image_url %}<img alt="{{ e.image_alt|default:e.title }}" loading="lazy" src="{{ section.image_url }}">{% endif %}
+        <div class="content">
+          {% if e.eyebrow %}<div class="eyebrow light">{{ e.eyebrow }}</div>{% endif %}
+          <h3 style="font-size:clamp(38px,5vw,68px)">{{ e.title }}</h3>
+          {% if e.subtitle %}<p>{{ e.subtitle }}</p>{% endif %}
+        </div>
+      </div>
+      <div class="grid-3" style="margin-top:20px">
+        {% for card in section.cards %}{% include 'dashboard/previews/card.html' with card=card %}{% endfor %}
+      </div>
+    </div>
+  </section>
+
+{% elif t == 'ossetia_uniqueness' %}
+  <section class="section" {% if e.anchor %}id="{{ e.anchor }}"{% endif %}>
+    <div class="container">
+      <div class="section-head reveal">
+        <div>
+          {% if e.eyebrow %}<div class="eyebrow">{{ e.eyebrow }}</div>{% endif %}
+          <h2>{{ e.title }}</h2>
+        </div>
+        {% if e.subtitle %}<p>{{ e.subtitle }}</p>{% endif %}
+      </div>
+      <div class="grid-4">
+        {% for card in section.cards %}{% include 'dashboard/previews/card.html' with card=card %}{% endfor %}
+      </div>
+    </div>
+  </section>
+
+{% elif t == 'dmc_service' %}
+  <section class="section" {% if e.anchor %}id="{{ e.anchor }}"{% endif %}>
+    <div class="container">
+      <div class="section-head reveal">
+        <div>
+          {% if e.eyebrow %}<div class="eyebrow">{{ e.eyebrow }}</div>{% endif %}
+          <h2>{{ e.title }}</h2>
+        </div>
+        {% if e.subtitle %}<p>{{ e.subtitle }}</p>{% endif %}
+      </div>
+      {% regroup section.cards by obj.group_label as service_groups %}
+      <div class="grid-2">
+        {% for group in service_groups %}
+          <article class="dark-panel reveal{% if not forloop.first %} delay-1{% endif %}"{% if forloop.counter == 2 %} style="background:var(--green)"{% endif %}>
+            <div class="eyebrow light">{{ group.grouper|default:"Сервис" }}</div>
+            <h2 style="font-size:42px">{% if forloop.counter == 1 %}Сценарий и подготовка{% elif forloop.counter == 2 %}Координация на месте{% else %}{{ group.grouper }}{% endif %}</h2>
+            <div class="grid-2" style="margin-top:34px">
+              {% for card in group.list %}{% include 'dashboard/previews/card.html' with card=card %}{% endfor %}
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+{% elif t == 'dmc_capabilities' %}
+  <section class="section stone" {% if e.anchor %}id="{{ e.anchor }}"{% endif %}>
+    <div class="container">
+      <div class="section-head reveal">
+        <div>
+          {% if e.eyebrow %}<div class="eyebrow">{{ e.eyebrow }}</div>{% endif %}
+          <h2>{{ e.title }}</h2>
+        </div>
+        {% if e.subtitle %}<p>{{ e.subtitle }}</p>{% endif %}
+      </div>
+      <div class="grid-3">
+        {% for card in section.cards %}{% include 'dashboard/previews/card.html' with card=card %}{% endfor %}
+      </div>
+    </div>
+  </section>
+
+{% elif t == 'programs_formats' %}
+  <section class="section" {% if e.anchor %}id="{{ e.anchor }}"{% endif %}>
+    <div class="container">
+      <div class="section-head reveal">
+        <div>
+          {% if e.eyebrow %}<div class="eyebrow">{{ e.eyebrow }}</div>{% endif %}
+          <h2>{{ e.title }}</h2>
+        </div>
+        {% if e.subtitle %}<p>{{ e.subtitle }}</p>{% endif %}
+      </div>
+      <div class="tabs reveal">
+        <button class="tab active" type="button">Все</button>
+        <button class="tab" type="button">1–2 дня</button>
+        <button class="tab" type="button">3–7 дней</button>
+        <button class="tab" type="button">Культура</button>
+        <button class="tab" type="button">Гастрономия</button>
+        <button class="tab" type="button">Активный отдых</button>
+        <button class="tab" type="button">Бизнес</button>
+        <button class="tab" type="button">Специальные</button>
+      </div>
+      <div class="filter-grid" id="pv-program-list">
+        {% for card in section.cards %}{% include 'dashboard/previews/card.html' with card=card %}{% endfor %}
+      </div>
+    </div>
+  </section>
+
+{% elif t == 'exclusive_projects' %}
+  <section class="section" style="padding-top:0" {% if e.anchor %}id="{{ e.anchor }}"{% endif %}>
+    <div class="container">
+      <div class="grid-3">
+        {% for card in section.cards %}{% include 'dashboard/previews/card.html' with card=card %}{% endfor %}
+      </div>
+    </div>
+  </section>
+
+{% elif t == 'exclusive_formats' %}
+  <section class="section stone" {% if e.anchor %}id="{{ e.anchor }}"{% endif %}>
+    <div class="container">
+      <div class="section-head reveal">
+        <div>
+          {% if e.eyebrow %}<div class="eyebrow">{{ e.eyebrow }}</div>{% endif %}
+          <h2>{{ e.title }}</h2>
+        </div>
+        {% if e.subtitle %}<p>{{ e.subtitle }}</p>{% endif %}
+      </div>
+      <div class="grid-2">
+        {% for card in section.cards %}{% include 'dashboard/previews/card.html' with card=card %}{% endfor %}
+      </div>
+    </div>
+  </section>
+
+{% elif t == 'contacts_channels' %}
+  <section class="section" {% if e.anchor %}id="{{ e.anchor }}"{% endif %}>
+    <div class="container">
+      <div class="reveal" style="max-width:760px">
+        {% if e.eyebrow %}<div class="eyebrow">{{ e.eyebrow }}</div>{% endif %}
+        <h2>{{ e.title }}</h2>
+        {% if e.subtitle %}<p class="lead">{{ e.subtitle }}</p>{% endif %}
+        <div class="contact-lines">
+          {% for card in section.cards %}{% include 'dashboard/previews/card.html' with card=card %}{% endfor %}
+        </div>
+      </div>
+    </div>
+  </section>
+
+{% else %}
+  <section class="section" {% if e.anchor %}id="{{ e.anchor }}"{% endif %}>
+    <div class="container">
+      <div class="section-head reveal">
+        <div>
+          {% if e.eyebrow %}<div class="eyebrow">{{ e.eyebrow }}</div>{% endif %}
+          <h2>{{ e.title }}</h2>
+        </div>
+        {% if e.subtitle %}<p>{{ e.subtitle }}</p>{% endif %}
+      </div>
+      <div class="{{ section.grid_class }}">
+        {% for card in section.cards %}{% include 'dashboard/previews/card.html' with card=card %}{% endfor %}
+      </div>
+    </div>
+  </section>
+{% endif %}
+{% endwith %}

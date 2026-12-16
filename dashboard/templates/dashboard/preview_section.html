@@ -1,0 +1,31 @@
+{% extends 'dashboard/preview_base.html' %}
+{% block title %}Превью секции · {{ section.model_name }}{% endblock %}
+{% block body_class %}pv-solo{% endblock %}
+{% block header_class %}light-page{% endblock %}
+{% block preview_title %}{{ section.model_name }}{% endblock %}
+{% block preview_meta %}
+  {% if placement %}{{ placement.page.title }} · {{ placement.page.path }}{% elif page %}{{ page.title }}{% else %}общая секция{% endif %} · {{ payload.effective.title|default:"Без заголовка" }}
+{% endblock %}
+{% block preview_badges %}
+  {% if section.status == 'published' %}<span class="pv-badge published">Опубликована</span>{% else %}<span class="pv-badge draft">Черновик</span>{% endif %}
+  {% if placement %}
+    {% if placement.is_visible %}<span class="pv-badge published">Видима на странице</span>{% else %}<span class="pv-badge hidden">Скрыта на странице</span>{% endif %}
+    {% if placement.status == 'draft' %}<span class="pv-badge draft">PageSection draft</span>{% endif %}
+  {% elif not section.is_visible %}
+    <span class="pv-badge hidden">Скрыта</span>
+  {% endif %}
+{% endblock %}
+{% block preview_actions %}
+  {% if placement %}
+    <a href="{% url 'dashboard:placement_edit' placement.id %}">Настройки привязки</a>
+  {% endif %}
+  {% if section.is_repeatable %}
+    <a href="{% url 'dashboard:shared_section_detail' section.id %}">Общая секция</a>
+  {% elif page %}
+    <a href="{% url 'dashboard:page_editor' page.id %}?section={{ section.id }}">Редактор страницы</a>
+  {% endif %}
+  <a href="{% url 'dashboard:page_list' %}">Все страницы</a>
+{% endblock %}
+{% block content %}
+  {% include 'dashboard/previews/section.html' with section=payload %}
+{% endblock %}

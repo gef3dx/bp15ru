@@ -1,0 +1,34 @@
+<div class="dash-pane">
+  <div class="dash-pane-head">
+    <h2>Страницы</h2>
+    {% if can_edit %}<a class="dash-btn small" href="{% url 'dashboard:page_create' %}">+ Страница</a>{% endif %}
+  </div>
+  <div class="dash-pane-body" style="padding-bottom:8px">
+    <form class="dash-search" method="get" action="{{ search_action }}">
+      <input class="dash-input" type="search" name="q" value="{{ query }}" placeholder="Поиск страницы" data-live-search="#page-nav-list" aria-label="Поиск страницы">
+      <select class="dash-input" name="status" aria-label="Статус">
+        <option value="">Все</option>
+        <option value="draft" {% if status == 'draft' %}selected{% endif %}>Черновики</option>
+        <option value="published" {% if status == 'published' %}selected{% endif %}>Опубликованные</option>
+      </select>
+      <button class="dash-btn small" type="submit">Найти</button>
+    </form>
+  </div>
+  <div class="dash-pane-body dash-pane-scroll" style="padding-top:0">
+    <nav class="page-nav" id="page-nav-list" aria-label="Список страниц">
+      {% for item in pages %}
+        <a href="{% url 'dashboard:page_editor' item.id %}"
+           class="{% if current_page and current_page.id == item.id %}active{% endif %}"
+           data-search-text="{{ item.title }} {{ item.path }} {{ item.slug }}">
+          <span>
+            {{ item.title }}
+            <span class="page-path">{{ item.path }}</span>
+          </span>
+          <span class="page-count" title="Своих секций{% if item.placement_count %} + общих секций{% endif %}">{{ item.section_count|default:0 }}{% if item.placement_count %} + {{ item.placement_count }}{% endif %}</span>
+        </a>
+      {% empty %}
+        <div class="empty">Страниц нет.</div>
+      {% endfor %}
+    </nav>
+  </div>
+</div>

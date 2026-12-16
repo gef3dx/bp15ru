@@ -10,7 +10,6 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from .constants import PAGE_PATHS
 from .forms import InquiryForm
 from .services import RateLimitExceeded, SubmissionConflict, notify_inquiry, save_inquiry, take_rate_slot
-from dashboard.models import TripFormat
 
 logger = logging.getLogger(__name__)
 
@@ -29,6 +28,11 @@ def page(request, page_name="home"):
 @never_cache
 def success(request):
     return render(request, "website/success.html")
+
+@require_GET
+@never_cache
+def health(request):
+    return JsonResponse({"ok": True, "status": "ok"})
 
 def error_response(request, message, *, status=400, form=None):
     if wants_json(request):
@@ -57,8 +61,7 @@ def inquiry_submit(request):
         for old, new in {"form-name": "form_name", "source-page": "source_page", "bot-field": "bot_field", "submission-token": "submission_token"}.items():
             if old in raw:
                 raw[new] = raw[old]
-        format_choices = [(tf.name, tf.name) for tf in TripFormat.objects.filter(is_active=True).order_by("order", "pk")]
-        form = InquiryForm(raw, format_choices=format_choices)
+        form = InquiryForm(raw)
         take_rate_slot(request)
         if not form.is_valid():
             return error_response(request, "Проверьте поля формы. Введённые данные сохранены.", form=form)

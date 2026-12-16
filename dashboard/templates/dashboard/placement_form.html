@@ -1,0 +1,73 @@
+{% extends 'dashboard/base.html' %}
+{% block title %}Настройки на странице · {{ page.title }}{% endblock %}
+{% block topbar_title %}Общая секция на странице «{{ page.title }}»{% endblock %}
+{% block crumbs %}
+  <a href="{% url 'dashboard:shared_sections' %}">Общие секции</a> →
+  <a href="{% url 'dashboard:shared_section_detail' section.id %}">{{ section.title }}</a> →
+  {{ page.title }}
+{% endblock %}
+{% block topbar_actions %}
+  <a class="dash-btn" href="{% url 'dashboard:shared_section_detail' section.id %}">К общей секции</a>
+  <a class="dash-btn" href="{% url 'dashboard:page_editor' page.id %}?section={{ section.id }}#cards-panel">На странице</a>
+  <a class="dash-btn" href="{% url 'dashboard:section_preview' section.id %}?placement={{ placement.id }}" target="_blank" rel="noopener">Превью на странице</a>
+{% endblock %}
+{% block content %}
+  <div class="dash-form-page">
+    <div class="dash-message info" style="margin:0 0 16px">
+      Секция <strong>«{{ section.title }}»</strong> общая для нескольких страниц. Здесь настраивается только её показ на странице
+      <strong>«{{ page.title }}»</strong> ({{ page.path }}): позиция, видимость, статус и индивидуальные тексты или картинка.
+      Если поле ниже пустое — используется общий вариант секции.
+    </div>
+
+    <form class="dash-form" method="post" novalidate>
+      {% csrf_token %}
+      {% if form.non_field_errors %}<div class="dash-message error" style="margin:0">{{ form.non_field_errors }}</div>{% endif %}
+
+      <div class="form-section">
+        <h3>Где и как показывать на этой странице</h3>
+        <div class="form-grid three">
+          {% include 'dashboard/partials/field.html' with field=form.order %}
+          {% include 'dashboard/partials/field.html' with field=form.status %}
+          {% include 'dashboard/partials/field.html' with field=form.is_visible %}
+        </div>
+      </div>
+
+      <div class="form-section">
+        <h3>Тексты только для страницы «{{ page.title }}»</h3>
+        <p class="form-section-hint">Заполните только те поля, которые должны отличаться от общего содержимого секции.</p>
+        <div class="form-grid">
+          {% include 'dashboard/partials/field.html' with field=form.override_eyebrow %}
+          {% include 'dashboard/partials/field.html' with field=form.override_title %}
+          {% include 'dashboard/partials/field.html' with field=form.override_subtitle full=True %}
+          {% include 'dashboard/partials/field.html' with field=form.override_description full=True %}
+          {% include 'dashboard/partials/field.html' with field=form.override_cta_label %}
+          {% include 'dashboard/partials/field.html' with field=form.override_cta_url %}
+        </div>
+      </div>
+
+      <div class="form-section">
+        <h3>Изображение только для этой страницы</h3>
+        {% include 'dashboard/partials/field.html' with field=form.override_image_path full=True %}
+        {% if placement.overrides.image_path %}
+          <div class="small muted mt">Сейчас используется индивидуальное изображение: <span class="mono">{{ placement.overrides.image_path }}</span></div>
+        {% elif section.image or section.image_path %}
+          <div class="small muted mt">Сейчас используется общее изображение секции: <span class="mono">{{ section.image.title|default:section.image_path }}</span></div>
+        {% endif %}
+      </div>
+
+      <div class="form-actions form-sticky">
+        <button class="dash-btn primary" type="submit">Сохранить настройки</button>
+        <a class="dash-btn" href="{% url 'dashboard:shared_section_detail' section.id %}">Отмена</a>
+      </div>
+    </form>
+
+    <form class="dash-form mt" method="post" action="{% url 'dashboard:page_section_detach' placement.id %}" data-confirm="Отвязать секцию от страницы «{{ page.title }}»?">
+      {% csrf_token %}
+      <div class="form-section danger-zone">
+        <h3>Отвязать секцию от страницы</h3>
+        <p class="small muted">Секция исчезнет только с этой страницы. Сама общая секция и её карточки сохранятся для других страниц.</p>
+        <button class="dash-btn danger" type="submit">Отвязать от страницы</button>
+      </div>
+    </form>
+  </div>
+{% endblock %}

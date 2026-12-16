@@ -1,0 +1,20 @@
+{% with e=section.effective %}
+<section class="section" {% if e.anchor %}id="{{ e.anchor }}"{% endif %}>
+  <div class="container">
+    {% if section.obj.section_type != 'home_highlights' and section.obj.section_type != 'dmc_events' %}
+      {% if e.eyebrow or e.title %}
+        <div class="section-head reveal">
+          <div>
+            {% if e.eyebrow %}<div class="eyebrow">{{ e.eyebrow }}</div>{% endif %}
+            {% if e.title %}<h2>{{ e.title }}</h2>{% endif %}
+          </div>
+          {% if e.subtitle %}<p>{{ e.subtitle }}</p>{% endif %}
+        </div>
+      {% endif %}
+    {% endif %}
+    <div class="dual-feature">
+      {% for card in section.cards %}{% include 'dashboard/previews/card.html' with card=card %}{% endfor %}
+    </div>
+  </div>
+</section>
+{% endwith %}

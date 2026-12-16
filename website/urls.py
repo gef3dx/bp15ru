@@ -9,6 +9,7 @@ urlpatterns = [
     path("inquiries/submit/", views.inquiry_submit, name="inquiry_submit"),
     path("success.html", views.success, name="success"),
     path("success/", RedirectView.as_view(pattern_name="website:success", permanent=True)),
+    path("health", views.health, name="health"),
     path("robots.txt", views.robots, name="robots"),
     path("sitemap.xml", views.sitemap, name="sitemap"),
 ]

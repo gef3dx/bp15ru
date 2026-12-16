@@ -1,0 +1,35 @@
+{% extends 'dashboard/base.html' %}
+{% block title %}{{ section_type.label }}{% endblock %}
+{% block topbar_title %}{% if is_new %}Новая секция: {{ section_type.label }}{% else %}{{ section_type.label }}{% endif %}{% endblock %}
+{% block crumbs %}{% if page %}<a href="{% url 'dashboard:page_editor' page.id %}">{{ page.title }}</a> → {% endif %}Секция{% endblock %}
+{% block topbar_actions %}
+  {% if page %}<a class="dash-btn" href="{% url 'dashboard:page_editor' page.id %}{% if section %}?section={{ section.id }}{% endif %}">К странице</a>{% endif %}
+  {% if section %}<a class="dash-btn" href="{% url 'dashboard:section_preview' section.id %}" target="_blank" rel="noopener">Превью секции</a>{% endif %}
+{% endblock %}
+{% block content %}
+  <div class="dash-form-page">
+    <div class="form-intro">
+      <div>
+        <div class="eyebrow-label">{% if section_type.repeatable %}Общая секция{% else %}Секция страницы{% endif %}</div>
+        <h2>{{ section_type.label }}</h2>
+        <p>{{ section_type.description }}</p>
+        <div class="small muted">Техническое имя: <span class="mono">{{ section_type.model_name }}</span>{% if section_type.repeatable %} · используется на нескольких страницах{% endif %}</div>
+      </div>
+      {% if section_type.repeatable %}
+        <div class="notice-box">Изменения текста здесь увидят все страницы, где привязана эта секция. Позиция, видимость и индивидуальные тексты настраиваются для каждой страницы отдельно.</div>
+      {% endif %}
+    </div>
+
+    <form class="dash-form" method="post" novalidate>
+      {% csrf_token %}
+      <input type="hidden" name="section_type" value="{{ section_type.code }}">
+      {% if form.non_field_errors %}<div class="dash-message error" style="margin:0">{{ form.non_field_errors }}</div>{% endif %}
+      {% include 'dashboard/partials/section_form_fields.html' %}
+      <div class="form-actions form-sticky">
+        <button class="dash-btn primary" type="submit">{% if is_new %}Создать секцию{% else %}Сохранить изменения{% endif %}</button>
+        {% if section and can_edit and section_type.card_types %}<a class="dash-btn" href="{% url 'dashboard:card_create' section.id %}">+ Добавить карточку</a>{% endif %}
+        <a class="dash-btn" href="{% if page %}{% url 'dashboard:page_editor' page.id %}{% else %}{% url 'dashboard:shared_sections' %}{% endif %}">Отмена</a>
+      </div>
+    </form>
+  </div>
+{% endblock %}

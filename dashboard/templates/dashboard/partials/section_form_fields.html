@@ -1,0 +1,50 @@
+<div class="form-section">
+  <h3>Основное</h3>
+  <p class="form-section-hint">Заголовок и текст, которые посетитель увидит в этом блоке.</p>
+  <div class="form-grid">
+    {% include 'dashboard/partials/field.html' with field=form.eyebrow %}
+    {% include 'dashboard/partials/field.html' with field=form.title full=True %}
+    {% include 'dashboard/partials/field.html' with field=form.subtitle full=True %}
+    {% include 'dashboard/partials/field.html' with field=form.description full=True %}
+  </div>
+</div>
+<div class="form-section">
+  <h3>Кнопки и ссылки</h3>
+  <p class="form-section-hint">Оставьте поля пустыми, если в этом блоке нет кнопок.</p>
+  <div class="form-grid">
+    {% include 'dashboard/partials/field.html' with field=form.cta_label %}
+    {% include 'dashboard/partials/field.html' with field=form.cta_url %}
+    {% include 'dashboard/partials/field.html' with field=form.secondary_cta_label %}
+    {% include 'dashboard/partials/field.html' with field=form.secondary_cta_url %}
+  </div>
+</div>
+<div class="form-section">
+  <h3>Изображения</h3>
+  <div class="form-grid">
+    {% include 'dashboard/partials/field.html' with field=form.image %}
+    {% include 'dashboard/partials/field.html' with field=form.image_path %}
+    {% include 'dashboard/partials/field.html' with field=form.image_alt %}
+    {% include 'dashboard/partials/field.html' with field=form.background_image %}
+    {% include 'dashboard/partials/field.html' with field=form.background_image_path %}
+  </div>
+  <div class="small muted mt">Можно выбрать файл из <a href="{% url 'dashboard:media_library' %}">медиатеки</a> или указать путь к статическому изображению сайта.</div>
+</div>
+<div class="form-section">
+  <h3>Оформление</h3>
+  <p class="form-section-hint">Обычно эти настройки уже подобраны под дизайн сайта — меняйте их только при необходимости.</p>
+  <div class="form-grid three">
+    {% include 'dashboard/partials/field.html' with field=form.theme %}
+    {% include 'dashboard/partials/field.html' with field=form.layout %}
+    {% include 'dashboard/partials/field.html' with field=form.columns %}
+    {% include 'dashboard/partials/field.html' with field=form.anchor %}
+    {% include 'dashboard/partials/field.html' with field=form.display_settings %}
+  </div>
+</div>
+<div class="form-section">
+  <h3>Публикация</h3>
+  <div class="form-grid three">
+    {% include 'dashboard/partials/field.html' with field=form.status %}
+    {% include 'dashboard/partials/field.html' with field=form.order %}
+    {% include 'dashboard/partials/field.html' with field=form.is_visible %}
+  </div>
+</div>

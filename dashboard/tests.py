@@ -1,3 +1,1145 @@
-from django.test import TestCase
+"""Tests for the Page -> Section -> Card content dashboard."""
 
-# Create your tests here.
+from __future__ import annotations
+
+import io
+import json
+import os
+import tempfile
+
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
+from django.core.exceptions import ValidationError
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import call_command
+from django.db import IntegrityError, transaction
+from django.test import Client, TestCase, override_settings
+from django.urls import reverse
+
+from .content_schema import card_model_names, section_model_names
+from .models import (
+    CARD_TYPES,
+    SECTION_TYPES,
+    Card,
+    CtaSection,
+    HomeHeroCard,
+    HomeHeroSection,
+    MediaAsset,
+    Page,
+    PageSection,
+    RouteMapPointCard,
+    RouteMapSection,
+    Section,
+    Status,
+    validate_image_file,
+)
+from .permissions import ROLE_LABELS, role_for_user
+from .services import (
+    attach_section,
+    page_section_items,
+    publish_page,
+    publish_placement,
+    publish_section,
+    reorder_cards,
+    reorder_page_items,
+    reorder_pages,
+    toggle_card_visibility,
+    toggle_section_visibility,
+)
+
+User = get_user_model()
+
+
+def make_user(username, role=None, *, staff=False, superuser=False):
+    user = User.objects.create_user(username=username, password="test-pass-123")
+    user.is_staff = staff or superuser
+    user.is_superuser = superuser
+    user.save()
+    if role:
+        group, _ = Group.objects.get_or_create(name=role)
+        user.groups.add(group)
+    return user
+
+
+def seed_content():
+    out = io.StringIO()
+    call_command("seed_dashboard", stdout=out)
+    return out.getvalue()
+
+
+class JsonApiMixin:
+    def post_json(self, url, data=None):
+        return self.client.post(url, data=json.dumps(data or {}), content_type="application/json")
+
+    def patch_json(self, url, data=None):
+        return self.client.patch(url, data=json.dumps(data or {}), content_type="application/json")
+
+    def delete_json(self, url):
+        return self.client.delete(url)
+
+
+# ---------------------------------------------------------------------------
+# Schema, hierarchy and constraints
+# ---------------------------------------------------------------------------
+
+class SchemaConstraintTests(TestCase):
+    def setUp(self):
+        self.page = Page.objects.create(
+            title="Home", slug="home", path="/", seo_title="Home SEO",
+            seo_description="Home description", status=Status.DRAFT,
+        )
+        self.bureau = Page.objects.create(
+            title="Bureau", slug="bureau", path="/bureau/", status=Status.DRAFT,
+        )
+
+    def test_service_fields_on_all_content_models(self):
+        required = {"id", "order", "status", "created_at", "updated_at", "created_by", "updated_by"}
+        for model in (Page, Section, PageSection, Card):
+            field_names = {field.name for field in model._meta.get_fields()}
+            self.assertTrue(required.issubset(field_names), f"{model.__name__}: {required - field_names}")
+
+    def test_unique_section_requires_matching_page(self):
+        section = Section(section_type="home_hero", title="Hero")
+        with self.assertRaises(ValidationError) as ctx:
+            section.full_clean()
+        self.assertIn("page", ctx.exception.message_dict)
+
+        wrong_page = Section(section_type="home_hero", title="Hero", page=self.bureau)
+        with self.assertRaises(ValidationError) as ctx:
+            wrong_page.full_clean()
+        self.assertIn("page", ctx.exception.message_dict)
+
+        shared_with_page = Section(section_type="cta", title="CTA", page=self.page)
+        with self.assertRaises(ValidationError) as ctx:
+            shared_with_page.full_clean()
+        self.assertIn("page", ctx.exception.message_dict)
+
+    def test_duplicate_unique_section_rejected(self):
+        Section.objects.create(section_type="home_hero", title="Hero", page=self.page)
+        duplicate = Section(section_type="home_hero", title="Hero 2", page=self.page)
+        with self.assertRaises(ValidationError) as ctx:
+            duplicate.full_clean()
+        self.assertIn("section_type", ctx.exception.message_dict)
+
+    def test_pagesection_only_links_repeatable_section(self):
+        unique = Section.objects.create(section_type="home_hero", title="Hero", page=self.page)
+        placement = PageSection(page=self.page, section=unique)
+        with self.assertRaises(ValidationError) as ctx:
+            placement.full_clean()
+        self.assertIn("section", ctx.exception.message_dict)
+
+        shared = Section.objects.create(section_type="cta", title="CTA", is_repeatable=True)
+        placement = PageSection(page=self.page, section=shared)
+        placement.full_clean()
+        placement.save()
+        self.assertEqual(shared.placements.count(), 1)
+
+        # A shared section cannot have a direct page.
+        shared.page = self.page
+        with self.assertRaises(ValidationError):
+            shared.full_clean()
+
+    def test_pagesection_unique_constraint(self):
+        shared = Section.objects.create(section_type="cta", title="CTA", is_repeatable=True)
+        PageSection.objects.create(page=self.page, section=shared)
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                PageSection.objects.create(page=self.page, section=shared)
+
+    def test_cards_are_separate_rows_with_section_fk(self):
+        section = Section.objects.create(section_type="home_hero", title="Hero", page=self.page)
+        card = Card.objects.create(
+            section=section, card_type="home_hero_card", title="32", value="32",
+            status=Status.DRAFT,
+        )
+        self.assertEqual(card.section_id, section.id)
+        self.assertTrue(Card._meta.get_field("section").is_relation)
+        self.assertNotIn("cards", [field.name for field in Section._meta.concrete_fields])
+
+        wrong = Card(section=section, card_type="home_trust_card", title="Wrong")
+        with self.assertRaises(ValidationError) as ctx:
+            wrong.full_clean()
+        self.assertIn("card_type", ctx.exception.message_dict)
+
+    def test_card_link_url_validation(self):
+        section = Section.objects.create(section_type="home_trust", title="Trust", page=self.page)
+        card = Card(section=section, card_type="home_trust_card", title="X", link_url="javascript:alert(1)")
+        with self.assertRaises(ValidationError) as ctx:
+            card.full_clean()
+        self.assertIn("link_url", ctx.exception.message_dict)
+        for allowed in ("/programs/", "#formats", "https://example.com", "tel:+79289384004", "mailto:info@bp15.ru"):
+            card.link_url = allowed
+            card.full_clean()
+
+    def test_named_proxy_models_and_managers(self):
+        self.assertEqual(len(section_model_names()), 40)
+        self.assertEqual(len(card_model_names()), 35)
+        hero = HomeHeroSection.objects.create(page=self.page, title="Hero")
+        self.assertEqual(hero.section_type, "home_hero")
+        self.assertIn(hero.pk, HomeHeroSection.objects.values_list("pk", flat=True))
+        self.assertNotIn(hero.pk, CtaSection.objects.values_list("pk", flat=True))
+
+        card = HomeHeroCard.objects.create(section=hero, title="32", value="32")
+        self.assertEqual(card.card_type, "home_hero_card")
+        self.assertEqual(HomeHeroCard.objects.count(), 1)
+        self.assertEqual(RouteMapPointCard.objects.count(), 0)
+
+        route = RouteMapSection.objects.create(title="Map")
+        self.assertTrue(route.is_repeatable)
+        self.assertIsNone(route.page)
+
+    def test_proxy_model_classes_are_generated(self):
+        from . import models as dashboard_models
+        for name in section_model_names() + card_model_names():
+            self.assertTrue(hasattr(dashboard_models, name), name)
+            self.assertTrue(isinstance(getattr(dashboard_models, name), type), name)
+
+
+# ---------------------------------------------------------------------------
+# Roles and access control
+# ---------------------------------------------------------------------------
+
+class RoleAccessTests(JsonApiMixin, TestCase):
+    def setUp(self):
+        self.page = Page.objects.create(
+            title="Home", slug="home", path="/", seo_title="Home", seo_description="Desc",
+        )
+        self.section = Section.objects.create(
+            section_type="home_hero", title="Hero", page=self.page,
+        )
+        self.card = Card.objects.create(section=self.section, card_type="home_hero_card", title="32", value="32")
+        self.shared = Section.objects.create(section_type="cta", title="CTA", is_repeatable=True)
+        self.placement = PageSection.objects.create(page=self.page, section=self.shared)
+        self.admin = make_user("admin1", "admin")
+        self.editor = make_user("editor1", "editor")
+        self.viewer = make_user("viewer1", "viewer")
+        self.plain = make_user("plain1")
+        self.staff = make_user("staff1", staff=True)
+
+    def login(self, user):
+        self.client = Client()
+        self.assertTrue(self.client.login(username=user.username, password="test-pass-123"))
+
+    def test_role_groups_created_by_migration(self):
+        names = set(Group.objects.values_list("name", flat=True))
+        self.assertTrue({"admin", "editor", "viewer"}.issubset(names))
+
+    def test_role_resolution(self):
+        self.assertEqual(role_for_user(self.admin), "admin")
+        self.assertEqual(role_for_user(self.editor), "editor")
+        self.assertEqual(role_for_user(self.viewer), "viewer")
+        self.assertIsNone(role_for_user(self.plain))
+        self.assertEqual(role_for_user(self.staff), "editor")
+        superuser = make_user("root", superuser=True)
+        self.assertEqual(role_for_user(superuser), "admin")
+        self.assertEqual(ROLE_LABELS["admin"], "Администратор")
+
+    def test_anonymous_redirected_and_api_401(self):
+        anon = Client()
+        response = anon.get("/dashboard/pages/")
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/admin/login/", response["Location"])
+        response = anon.get("/dashboard/api/pages/")
+        self.assertEqual(response.status_code, 401)
+        self.assertFalse(response.json()["ok"])
+
+    def test_user_without_role_forbidden(self):
+        self.login(self.plain)
+        self.assertEqual(self.client.get("/dashboard/pages/").status_code, 403)
+        self.assertEqual(self.client.get("/dashboard/api/pages/").status_code, 403)
+
+    def test_viewer_is_read_only(self):
+        self.login(self.viewer)
+        self.assertEqual(self.client.get("/dashboard/pages/").status_code, 200)
+        self.assertEqual(self.client.get(f"/dashboard/pages/{self.page.id}/").status_code, 200)
+        self.assertEqual(self.client.get(f"/dashboard/preview/pages/{self.page.id}/").status_code, 200)
+        self.assertEqual(self.client.get(f"/dashboard/sections/{self.section.id}/preview/").status_code, 200)
+        self.assertEqual(self.client.get(f"/dashboard/cards/{self.card.id}/preview/").status_code, 200)
+        self.assertEqual(self.client.get(f"/dashboard/pages/{self.page.id}/sections/new/").status_code, 403)
+        self.assertEqual(self.client.get(f"/dashboard/cards/{self.card.id}/edit/").status_code, 403)
+
+        response = self.post_json("/dashboard/api/pages/", {"title": "New", "slug": "new", "path": "/new/"})
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(self.patch_json(f"/dashboard/api/pages/{self.page.id}/", {"title": "X"}).status_code, 403)
+        self.assertEqual(self.delete_json(f"/dashboard/api/cards/{self.card.id}/").status_code, 403)
+        self.assertEqual(self.post_json(f"/dashboard/api/cards/{self.card.id}/publish/").status_code, 403)
+
+    def test_editor_can_edit_content_but_not_delete_pages_or_shared(self):
+        self.login(self.editor)
+        self.assertEqual(self.client.get(f"/dashboard/pages/{self.page.id}/edit/").status_code, 200)
+        self.assertEqual(self.client.get(f"/dashboard/cards/{self.card.id}/edit/").status_code, 200)
+        self.assertEqual(self.client.get(f"/dashboard/shared-sections/{self.shared.id}/").status_code, 200)
+        self.assertEqual(self.client.get(f"/dashboard/page-sections/{self.placement.id}/edit/").status_code, 200)
+
+        response = self.patch_json(f"/dashboard/api/pages/{self.page.id}/", {"title": "Home updated"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(Page.objects.get(pk=self.page.pk).title, "Home updated")
+
+        # Page and shared section deletion is admin-only.
+        self.assertEqual(self.client.get(f"/dashboard/pages/{self.page.id}/delete/").status_code, 403)
+        self.assertEqual(self.delete_json(f"/dashboard/api/pages/{self.page.id}/").status_code, 403)
+        self.assertEqual(self.client.get(f"/dashboard/sections/{self.shared.id}/delete/").status_code, 403)
+        self.assertEqual(self.delete_json(f"/dashboard/api/sections/{self.shared.id}/").status_code, 403)
+        # Unique sections may be deleted by an editor.
+        self.assertEqual(self.client.get(f"/dashboard/sections/{self.section.id}/delete/").status_code, 200)
+
+    def test_admin_can_delete_page_and_shared_section(self):
+        self.login(self.admin)
+        self.assertEqual(self.client.get(f"/dashboard/pages/{self.page.id}/delete/").status_code, 200)
+        self.assertEqual(self.delete_json(f"/dashboard/api/pages/{self.page.id}/").status_code, 200)
+        self.assertFalse(Page.objects.filter(pk=self.page.pk).exists())
+        self.assertEqual(self.delete_json(f"/dashboard/api/sections/{self.shared.id}/").status_code, 200)
+
+    def test_staff_without_group_has_editor_access(self):
+        self.login(self.staff)
+        response = self.post_json("/dashboard/api/pages/", {
+            "title": "Staff page", "slug": "staff-page", "path": "/staff-page/",
+            "seo_title": "Staff", "seo_description": "Staff page",
+        })
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(Page.objects.get(slug="staff-page").created_by, self.staff)
+
+    def test_viewer_cannot_upload_media_via_html(self):
+        self.login(self.viewer)
+        upload = SimpleUploadedFile("x.png", b"abc", content_type="image/png")
+        response = self.client.post("/dashboard/media/upload/", {"title": "X", "file": upload, "kind": "image"})
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(MediaAsset.objects.count(), 0)
+
+
+# ---------------------------------------------------------------------------
+# Domain services
+# ---------------------------------------------------------------------------
+
+class ServiceTests(TestCase):
+    def setUp(self):
+        self.page = Page.objects.create(
+            title="Home", slug="home", path="/", seo_title="Home", seo_description="Desc",
+        )
+        self.other = Page.objects.create(
+            title="Bureau", slug="bureau", path="/bureau/", seo_title="B", seo_description="B",
+        )
+
+    def test_attach_section_is_idempotent_and_reorders(self):
+        shared = Section.objects.create(section_type="cta", title="CTA", is_repeatable=True, status=Status.PUBLISHED)
+        placement, created = attach_section(self.page, shared)
+        self.assertTrue(created)
+        again, created_again = attach_section(self.page, shared)
+        self.assertFalse(created_again)
+        self.assertEqual(placement.pk, again.pk)
+        self.assertEqual(self.page.page_sections.count(), 1)
+        with self.assertRaises(ValidationError):
+            attach_section(self.page, Section.objects.create(section_type="home_hero", title="Unique", page=self.page))
+
+    def test_reorder_pages_sections_and_cards(self):
+        Section.objects.create(section_type="home_hero", title="Hero", page=self.page, order=0)
+        Section.objects.create(section_type="home_trust", title="Trust", page=self.page, order=1)
+        shared = Section.objects.create(section_type="cta", title="CTA", is_repeatable=True)
+        placement, _ = attach_section(self.page, shared, order=2)
+
+        reorder_pages([self.other.pk, self.page.pk])
+        self.assertEqual(list(Page.objects.order_by("order").values_list("slug", flat=True)), ["bureau", "home"])
+        reorder_pages([self.other.pk])  # omitted pages are appended
+        self.assertEqual(list(Page.objects.order_by("order").values_list("slug", flat=True)), ["bureau", "home"])
+        with self.assertRaises(ValidationError):
+            reorder_pages([999999])
+
+        items = page_section_items(self.page)
+        self.assertEqual([(item["kind"], item["order"]) for item in items], [("unique", 0), ("unique", 1), ("shared", 2)])
+        reversed_items = [
+            {"kind": item["kind"], "id": item["id"]}
+            for item in reversed(items)
+        ]
+        reorder_page_items(self.page, reversed_items)
+        items = page_section_items(self.page)
+        self.assertEqual([item["kind"] for item in items], ["shared", "unique", "unique"])
+        self.assertEqual([item["order"] for item in items], [0, 1, 2])
+        with self.assertRaises(ValidationError):
+            reorder_page_items(self.page, reversed_items[:-1])
+
+        hero = Section.objects.get(section_type="home_hero")
+        c1 = Card.objects.create(section=hero, card_type="home_hero_card", title="1", value="1")
+        c2 = Card.objects.create(section=hero, card_type="home_hero_card", title="2", value="2")
+        reorder_cards(hero, [c2.pk, c1.pk])
+        self.assertEqual(list(hero.cards.values_list("pk", flat=True)), [c2.pk, c1.pk])
+        with self.assertRaises(ValidationError):
+            reorder_cards(hero, [c1.pk])
+
+    def test_publish_page_cascade_and_errors(self):
+        page = Page.objects.create(title="No SEO", slug="no-seo", path="/no-seo/")
+        with self.assertRaises(ValidationError):
+            publish_page(page)
+        page.seo_title = "SEO"
+        page.seo_description = "Desc"
+        page.save()
+        with self.assertRaises(ValidationError):
+            publish_page(page)  # no sections yet
+
+        section = Section.objects.create(section_type="home_hero", title="Hero", page=page)
+        with self.assertRaises(ValidationError):
+            publish_page(page)  # hero section requires at least one card
+        card = Card.objects.create(section=section, card_type="home_hero_card", title="32", value="32")
+        hidden_card = Card.objects.create(
+            section=section, card_type="home_hero_card", title="Hidden", value="0", is_visible=False,
+        )
+        publish_page(page)
+        page.refresh_from_db()
+        section.refresh_from_db()
+        card.refresh_from_db()
+        hidden_card.refresh_from_db()
+        self.assertEqual(page.status, Status.PUBLISHED)
+        self.assertEqual(section.status, Status.PUBLISHED)
+        self.assertEqual(card.status, Status.PUBLISHED)
+        self.assertEqual(hidden_card.status, Status.DRAFT)
+
+    def test_publish_placement_requires_published_shared_section(self):
+        shared = Section.objects.create(section_type="cta", title="CTA", is_repeatable=True, status=Status.DRAFT)
+        placement, _ = attach_section(self.page, shared)
+        with self.assertRaises(ValidationError):
+            publish_placement(placement)
+        publish_section(shared)
+        placement.refresh_from_db()
+        shared.refresh_from_db()
+        self.assertEqual(shared.status, Status.PUBLISHED)
+        self.assertEqual(placement.status, Status.DRAFT)
+        publish_placement(placement)
+        placement.refresh_from_db()
+        self.assertEqual(placement.status, Status.PUBLISHED)
+
+    def test_visibility_toggles(self):
+        section = Section.objects.create(section_type="home_hero", title="Hero", page=self.page)
+        self.assertFalse(toggle_section_visibility(section))
+        section.refresh_from_db()
+        self.assertFalse(section.is_visible)
+        card = Card.objects.create(section=section, card_type="home_hero_card", title="32", value="32")
+        self.assertFalse(toggle_card_visibility(card))
+        card.refresh_from_db()
+        self.assertFalse(card.is_visible)
+        shared = Section.objects.create(section_type="cta", title="CTA", is_repeatable=True)
+        placement, _ = attach_section(self.page, shared)
+        self.assertFalse(toggle_section_visibility(shared, placement))
+        placement.refresh_from_db()
+        shared.refresh_from_db()
+        self.assertFalse(placement.is_visible)
+        self.assertTrue(shared.is_visible)
+
+
+# ---------------------------------------------------------------------------
+# JSON API
+# ---------------------------------------------------------------------------
+
+class ApiCrudTests(JsonApiMixin, TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        seed_content()
+        cls.admin = make_user("api_admin", "admin")
+        cls.editor = make_user("api_editor", "editor")
+        cls.viewer = make_user("api_viewer", "viewer")
+
+    def setUp(self):
+        self.client = Client()
+        self.client.force_login(self.admin)
+        self.home = Page.objects.get(slug="home")
+
+    def test_pages_list_get_create_update_delete_and_publish(self):
+        response = self.client.get("/dashboard/api/pages/")
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertTrue(payload["ok"])
+        self.assertEqual(len(payload["data"]), 7)
+        first = payload["data"][0]
+        for key in ("id", "title", "slug", "path", "seo", "status", "order", "created_at", "updated_at"):
+            self.assertIn(key, first)
+
+        detail = self.client.get(f"/dashboard/api/pages/{self.home.id}/").json()["data"]
+        self.assertEqual(detail["slug"], "home")
+        self.assertEqual(detail["seo"]["title"], "БЮРО путешествий — Осетия с теми, кто здесь дома.")
+
+        create = self.post_json("/dashboard/api/pages/", {
+            "title": "Тестовая страница", "slug": "test-page", "path": "/test-page/",
+            "nav_label": "Тест", "seo_title": "Test title", "seo_description": "Test description",
+            "status": "draft", "order": 99, "is_visible": True,
+        })
+        self.assertEqual(create.status_code, 201)
+        created = create.json()["data"]
+        self.assertEqual(created["slug"], "test-page")
+        self.assertEqual(created["created_by"], "api_admin")
+
+        duplicate = self.post_json("/dashboard/api/pages/", {
+            "title": "Дубликат", "slug": "test-page", "path": "/another/",
+        })
+        self.assertEqual(duplicate.status_code, 400)
+        self.assertFalse(duplicate.json()["ok"])
+
+        update = self.patch_json(f"/dashboard/api/pages/{created['id']}/", {"title": "Обновлённая страница"})
+        self.assertEqual(update.status_code, 200)
+        self.assertEqual(update.json()["data"]["title"], "Обновлённая страница")
+
+        # Publish fails until the page has content and passes validation.
+        failed = self.post_json(f"/dashboard/api/pages/{created['id']}/publish/")
+        self.assertEqual(failed.status_code, 400)
+        shared_cta = Section.objects.get(section_type="cta", is_repeatable=True)
+        attach = self.post_json("/dashboard/api/page-sections/", {
+            "page_id": created["id"], "section_id": shared_cta.id, "order": 0,
+        })
+        self.assertEqual(attach.status_code, 201)
+        published = self.post_json(f"/dashboard/api/pages/{created['id']}/publish/")
+        self.assertEqual(published.status_code, 200)
+        self.assertEqual(published.json()["data"]["status"], "published")
+        draft = self.post_json(f"/dashboard/api/pages/{created['id']}/draft/")
+        self.assertEqual(draft.json()["data"]["status"], "draft")
+
+        delete = self.delete_json(f"/dashboard/api/pages/{created['id']}/")
+        self.assertEqual(delete.status_code, 200)
+        self.assertEqual(self.client.get(f"/dashboard/api/pages/{created['id']}/").status_code, 404)
+
+        reorder = self.post_json("/dashboard/api/pages/reorder/", {"ids": [self.home.id]})
+        self.assertEqual(reorder.status_code, 200)
+        self.assertEqual(Page.objects.order_by("order", "id").first().slug, "home")
+        self.assertEqual(self.post_json("/dashboard/api/pages/reorder/", {"ids": [999999]}).status_code, 400)
+
+    def test_pages_filters_and_search(self):
+        response = self.client.get("/dashboard/api/pages/?q=Осетии&status=published")
+        self.assertEqual(response.status_code, 200)
+        slugs = {item["slug"] for item in response.json()["data"]}
+        self.assertIn("ossetia", slugs)
+        self.assertTrue(all(item["status"] == "published" for item in response.json()["data"]))
+
+    def test_sections_list_create_update_delete_and_reorder(self):
+        response = self.client.get("/dashboard/api/sections/?page_slug=home&repeatable=0&cards=1")
+        self.assertEqual(response.status_code, 200)
+        sections = response.json()["data"]
+        self.assertEqual(len(sections), 7)
+        self.assertTrue(all("cards" in section for section in sections))
+        hero = next(item for item in sections if item["section_type"] == "home_hero")
+        self.assertEqual(hero["model"], "HomeHeroSection")
+        self.assertEqual(hero["preview"]["group"], "hero")
+        self.assertEqual(len(hero["cards"]), 5)
+
+        shared_list = self.client.get("/dashboard/api/sections/?repeatable=1").json()["data"]
+        self.assertEqual({item["section_type"] for item in shared_list}, {"route_map", "cta"})
+        self.assertIsNone(next(item for item in shared_list if item["section_type"] == "cta")["page_id"])
+
+        duplicate = self.post_json("/dashboard/api/sections/", {
+            "section_type": "home_hero", "page_id": self.home.id, "title": "Дубликат",
+        })
+        self.assertEqual(duplicate.status_code, 409)
+        self.assertIn("section_type", duplicate.json()["errors"])
+
+        orphan = self.post_json("/dashboard/api/sections/", {
+            "section_type": "home_hero", "title": "Без страницы",
+        })
+        self.assertEqual(orphan.status_code, 400)
+
+        bureau = Page.objects.get(slug="bureau")
+        existing_presentation = Section.objects.get(page=bureau, section_type="bureau_presentation")
+        self.assertEqual(self.delete_json(f"/dashboard/api/sections/{existing_presentation.id}/").status_code, 200)
+        created = self.post_json("/dashboard/api/sections/", {
+            "section_type": "bureau_presentation", "page_id": bureau.id,
+            "title": "Презентация (API)", "cta_label": "Скачать",
+            "cta_url": "downloads/Buro_travel_presentation.pdf",
+        })
+        self.assertEqual(created.status_code, 201)
+        section_id = created.json()["data"]["section"]["id"]
+        self.assertEqual(created.json()["data"]["section"]["model"], "BureauPresentationSection")
+
+        patched = self.patch_json(f"/dashboard/api/sections/{section_id}/", {"title": "Презентация обновлена"})
+        self.assertEqual(patched.status_code, 200)
+        self.assertEqual(patched.json()["data"]["title"], "Презентация обновлена")
+
+        # Reorder the unique sections of the home page.
+        home_sections = self.client.get(f"/dashboard/api/sections/?page={self.home.id}&repeatable=0").json()["data"]
+        unique_ids = [item["id"] for item in home_sections]
+        reordered = self.post_json("/dashboard/api/sections/reorder/", {
+            "page_id": self.home.id, "ids": list(reversed(unique_ids)),
+        })
+        self.assertEqual(reordered.status_code, 200)
+        after = list(
+            Section.objects.filter(page=self.home, is_repeatable=False).order_by("order").values_list("pk", flat=True)
+        )
+        self.assertEqual(after, list(reversed(unique_ids)))
+
+        # Reorder using explicit mixed items (unique + shared).
+        items = page_section_items(self.home)
+        mixed = [{"kind": item["kind"], "id": item["id"]} for item in reversed(items)]
+        reordered = self.post_json(f"/dashboard/api/pages/{self.home.id}/sections/reorder/", {"items": mixed})
+        self.assertEqual(reordered.status_code, 200)
+        items_after = page_section_items(self.home)
+        self.assertEqual(items_after[0]["kind"], "shared")
+
+        delete = self.delete_json(f"/dashboard/api/sections/{section_id}/")
+        self.assertEqual(delete.status_code, 200)
+        self.assertEqual(self.client.get(f"/dashboard/api/sections/{section_id}/").status_code, 404)
+
+    def test_sections_validation_and_shared_attach(self):
+        bureau = Page.objects.get(slug="bureau")
+        wrong_page = self.post_json("/dashboard/api/sections/", {
+            "section_type": "home_hero", "page_id": bureau.id, "title": "Не та страница",
+        })
+        self.assertEqual(wrong_page.status_code, 400)
+
+        shared = self.post_json("/dashboard/api/sections/", {
+            "section_type": "cta", "title": "Временная общая CTA",
+        })
+        self.assertEqual(shared.status_code, 201)
+        shared_id = shared.json()["data"]["section"]["id"]
+        self.assertTrue(shared.json()["data"]["section"]["is_repeatable"])
+
+        attach = self.post_json("/dashboard/api/sections/", {
+            "section_type": "cta", "section_id": shared_id, "page_id": bureau.id, "order": 99,
+        })
+        self.assertEqual(attach.status_code, 201)
+        placement_data = attach.json()["data"]["placement"]
+        self.assertEqual(placement_data["page_id"], bureau.id)
+        self.assertEqual(placement_data["effective_title"], "Временная общая CTA")
+
+        # Second attach of the same shared section returns the existing placement.
+        again = self.post_json("/dashboard/api/sections/", {
+            "section_type": "cta", "section_id": shared_id, "page_id": bureau.id,
+        })
+        self.assertEqual(again.status_code, 200)
+        self.assertEqual(again.json()["data"]["placement"]["id"], placement_data["id"])
+        self.assertEqual(PageSection.objects.filter(page=bureau, section_id=shared_id).count(), 1)
+
+    def test_cards_list_create_update_publish_reorder_delete(self):
+        trust = Section.objects.get(page=self.home, section_type="home_trust")
+        cards = self.client.get(f"/dashboard/api/cards/?section={trust.id}").json()["data"]
+        self.assertEqual(len(cards), 5)
+        self.assertEqual(cards[0]["model"], "HomeTrustCard")
+
+        wrong_type = self.post_json("/dashboard/api/cards/", {
+            "section_id": trust.id, "card_type": "home_hero_card", "title": "Не та карточка",
+        })
+        self.assertEqual(wrong_type.status_code, 400)
+
+        created = self.post_json("/dashboard/api/cards/", {
+            "section_id": trust.id, "card_type": "home_trust_card",
+            "title": "Новая причина", "value": "06", "text": "Текст причины.",
+        })
+        self.assertEqual(created.status_code, 201)
+        card = created.json()["data"]
+        self.assertEqual(card["order"], 5)
+        self.assertEqual(card["status"], "draft")
+
+        patched = self.patch_json(f"/dashboard/api/cards/{card['id']}/", {
+            "title": "Обновлённая причина", "status": "draft", "is_visible": True,
+        })
+        self.assertEqual(patched.status_code, 200)
+        self.assertEqual(patched.json()["data"]["title"], "Обновлённая причина")
+
+        published = self.post_json(f"/dashboard/api/cards/{card['id']}/publish/")
+        self.assertEqual(published.status_code, 200)
+        self.assertEqual(published.json()["data"]["status"], "published")
+        draft = self.post_json(f"/dashboard/api/cards/{card['id']}/draft/")
+        self.assertEqual(draft.json()["data"]["status"], "draft")
+
+        all_ids = [item["id"] for item in self.client.get(f"/dashboard/api/cards/?section={trust.id}").json()["data"]]
+        reorder = self.post_json("/dashboard/api/cards/reorder/", {
+            "section_id": trust.id, "ids": list(reversed(all_ids)),
+        })
+        self.assertEqual(reorder.status_code, 200)
+        self.assertEqual(
+            list(trust.cards.order_by("order").values_list("pk", flat=True)),
+            list(reversed(all_ids)),
+        )
+        self.assertEqual(self.post_json("/dashboard/api/cards/reorder/", {
+            "section_id": trust.id, "ids": all_ids[:-1],
+        }).status_code, 400)
+
+        # Section-scoped cards endpoint also supports create/list/reorder.
+        scoped = self.post_json(f"/dashboard/api/sections/{trust.id}/cards/", {
+            "card_type": "home_trust_card", "title": "Ещё одна", "value": "07", "text": "Текст.",
+        })
+        self.assertEqual(scoped.status_code, 201)
+        listed = self.client.get(f"/dashboard/api/sections/{trust.id}/cards/").json()["data"]
+        self.assertEqual(len(listed), 7)
+        self.assertEqual(self.post_json(f"/dashboard/api/sections/{trust.id}/cards/reorder/", {
+            "ids": [item["id"] for item in listed],
+        }).status_code, 200)
+
+        delete = self.delete_json(f"/dashboard/api/cards/{card['id']}/")
+        self.assertEqual(delete.status_code, 200)
+        self.assertEqual(self.client.get(f"/dashboard/api/cards/{card['id']}/").status_code, 404)
+
+    def test_page_sections_crud_publish_draft_reorder(self):
+        list_response = self.client.get("/dashboard/api/page-sections/")
+        self.assertEqual(list_response.status_code, 200)
+        self.assertEqual(len(list_response.json()["data"]), 9)
+
+        home_placements = self.client.get(f"/dashboard/api/page-sections/?page={self.home.id}").json()["data"]
+        self.assertEqual(len(home_placements), 2)
+        cta_placement = next(item for item in home_placements if item["section_type"] == "cta")
+        self.assertEqual(cta_placement["section_model"], "CtaSection")
+        self.assertEqual(cta_placement["effective"]["title"], "Соберем Ваше путешествие по Осетии.")
+        self.assertIn("preview_url", cta_placement)
+
+        # Bureau CTA uses the per-page override.
+        bureau = Page.objects.get(slug="bureau")
+        bureau_placement = self.client.get(f"/dashboard/api/page-sections/?page={bureau.id}").json()["data"][0]
+        self.assertEqual(
+            bureau_placement["effective"]["title"],
+            "Одна команда. Один регион. Одна ответственность за результат.",
+        )
+
+        patched = self.patch_json(f"/dashboard/api/page-sections/{cta_placement['id']}/", {
+            "order": 7, "is_visible": False,
+            "overrides": {"title": "Новый заголовок CTA", "cta_label": "Написать"},
+        })
+        self.assertEqual(patched.status_code, 200)
+        data = patched.json()["data"]
+        self.assertEqual(data["order"], 7)
+        self.assertFalse(data["is_visible"])
+        self.assertEqual(data["effective_title"], "Новый заголовок CTA")
+        self.assertEqual(data["effective"]["cta_label"], "Написать")
+        self.assertEqual(self.patch_json(f"/dashboard/api/page-sections/{cta_placement['id']}/", {
+            "status": "invalid",
+        }).status_code, 400)
+
+        # Publish/draft a placement.
+        published = self.post_json(f"/dashboard/api/page-sections/{cta_placement['id']}/publish/")
+        self.assertEqual(published.status_code, 200)
+        self.assertEqual(published.json()["data"]["status"], "published")
+        draft = self.post_json(f"/dashboard/api/page-sections/{cta_placement['id']}/draft/")
+        self.assertEqual(draft.json()["data"]["status"], "draft")
+
+        # Reorder all page items via the page-sections reorder endpoint.
+        items = page_section_items(self.home)
+        payload_items = [{"kind": item["kind"], "id": item["id"]} for item in reversed(items)]
+        reordered = self.post_json("/dashboard/api/page-sections/reorder/", {
+            "page_id": self.home.id, "items": payload_items,
+        })
+        self.assertEqual(reordered.status_code, 200)
+        self.assertEqual(page_section_items(self.home)[0]["id"], payload_items[0]["id"])
+
+        # Attach an existing shared section to a new page, then detach it.
+        created_page = Page.objects.create(
+            title="API page", slug="api-page", path="/api-page/",
+            seo_title="SEO", seo_description="Desc",
+        )
+        shared = Section.objects.get(section_type="route_map", is_repeatable=True)
+        attached = self.post_json("/dashboard/api/page-sections/", {
+            "page_id": created_page.id, "section_id": shared.id,
+            "overrides": {"title": "Своя карта"},
+        })
+        self.assertEqual(attached.status_code, 201)
+        placement_id = attached.json()["data"]["id"]
+        self.assertEqual(attached.json()["data"]["effective_title"], "Своя карта")
+        self.assertEqual(self.delete_json(f"/dashboard/api/page-sections/{placement_id}/").status_code, 200)
+        self.assertFalse(PageSection.objects.filter(pk=placement_id).exists())
+
+    def test_api_publish_section_and_card_rules(self):
+        trust = Section.objects.get(page=self.home, section_type="home_trust")
+        card = trust.cards.first()
+        self.post_json(f"/dashboard/api/cards/{card.id}/draft/")
+        self.assertEqual(self.post_json(f"/dashboard/api/sections/{trust.id}/publish/").status_code, 200)
+        card.refresh_from_db()
+        self.assertEqual(card.status, Status.PUBLISHED)
+        self.assertEqual(self.post_json(f"/dashboard/api/sections/{trust.id}/draft/").json()["data"]["status"], "draft")
+
+        # Shared section in draft blocks placement publishing.
+        shared = Section.objects.get(section_type="cta", is_repeatable=True)
+        placement = PageSection.objects.filter(section=shared).first()
+        self.post_json(f"/dashboard/api/sections/{shared.id}/draft/")
+        self.assertEqual(self.post_json(f"/dashboard/api/page-sections/{placement.id}/publish/").status_code, 400)
+        self.post_json(f"/dashboard/api/sections/{shared.id}/publish/")
+        self.assertEqual(self.post_json(f"/dashboard/api/page-sections/{placement.id}/publish/").status_code, 200)
+
+    def test_api_editor_role_can_mutate_but_viewer_cannot(self):
+        self.client.force_login(self.editor)
+        response = self.post_json("/dashboard/api/cards/", {
+            "section_id": Section.objects.get(page=self.home, section_type="home_trust").id,
+            "card_type": "home_trust_card", "title": "Editor card", "value": "08", "text": "Text",
+        })
+        self.assertEqual(response.status_code, 201)
+        self.client.force_login(self.viewer)
+        self.assertEqual(self.post_json("/dashboard/api/cards/", {
+            "section_id": Section.objects.get(page=self.home, section_type="home_trust").id,
+            "card_type": "home_trust_card", "title": "Viewer card",
+        }).status_code, 403)
+
+
+# ---------------------------------------------------------------------------
+# Media library
+# ---------------------------------------------------------------------------
+
+class MediaTests(JsonApiMixin, TestCase):
+    def setUp(self):
+        self.tmpdir = tempfile.TemporaryDirectory()
+        self.override = override_settings(MEDIA_ROOT=self.tmpdir.name)
+        self.override.enable()
+        self.addCleanup(self.override.disable)
+        self.addCleanup(self.tmpdir.cleanup)
+        self.admin = make_user("media_admin", "admin")
+        self.editor = make_user("media_editor", "editor")
+        self.viewer = make_user("media_viewer", "viewer")
+        self.client = Client()
+        self.client.force_login(self.admin)
+
+    def upload(self, name="photo.png", content=b"12345", title="Photo", kind="image", **extra):
+        data = {"title": title, "kind": kind, "file": SimpleUploadedFile(name, content)}
+        data.update(extra)
+        return self.client.post("/dashboard/api/media/", data)
+
+    def test_upload_list_and_delete_unused_asset(self):
+        response = self.upload(title="Фото отеля", alt="Отель", folder="Отели")
+        self.assertEqual(response.status_code, 201)
+        asset = response.json()["data"]
+        self.assertEqual(asset["title"], "Фото отеля")
+        self.assertEqual(asset["kind"], "image")
+        self.assertTrue(asset["url"].startswith("/media/"))
+        self.assertEqual(asset["created_by"], "media_admin")
+        stored = MediaAsset.objects.get(pk=asset["id"])
+        self.assertTrue(os.path.exists(stored.file.path))
+
+        listing = self.client.get("/dashboard/api/media/?q=отеля")
+        self.assertEqual(len(listing.json()["data"]), 1)
+
+        # Editor can't delete; admin can delete an unused file.
+        self.client.force_login(self.editor)
+        self.assertEqual(self.delete_json(f"/dashboard/api/media/{asset['id']}/").status_code, 403)
+        self.client.force_login(self.admin)
+        self.assertEqual(self.delete_json(f"/dashboard/api/media/{asset['id']}/").status_code, 200)
+        self.assertFalse(MediaAsset.objects.filter(pk=asset["id"]).exists())
+
+    def test_upload_rejects_invalid_extension_and_oversized_files(self):
+        invalid = self.upload(name="shell.php", title="Bad")
+        self.assertEqual(invalid.status_code, 400)
+        self.assertFalse(invalid.json()["ok"])
+        self.assertEqual(MediaAsset.objects.count(), 0)
+
+        with override_settings(MEDIA_MAX_UPLOAD_SIZE=2):
+            oversized = self.upload(name="big.png", content=b"12345", title="Big")
+        self.assertEqual(oversized.status_code, 400)
+        self.assertEqual(MediaAsset.objects.count(), 0)
+
+        # Documents are allowed too.
+        pdf = self.upload(name="presentation.pdf", content=b"%PDF-1.4", title="PDF", kind="document")
+        self.assertEqual(pdf.status_code, 201)
+        self.assertEqual(pdf.json()["data"]["kind"], "document")
+
+    def test_upload_title_path_is_sanitized(self):
+        upload = SimpleUploadedFile("../../evil.png", b"12345")
+        response = self.client.post("/dashboard/api/media/", {
+            "title": "../Bad title", "kind": "image", "file": upload,
+        })
+        self.assertEqual(response.status_code, 201)
+        stored = MediaAsset.objects.get(pk=response.json()["data"]["id"])
+        self.assertNotIn("..", stored.file.name.replace("\\", "/"))
+        self.assertTrue(stored.file.path.startswith(self.tmpdir.name))
+
+    def test_referenced_media_cannot_be_deleted(self):
+        response = self.upload(title="Used photo")
+        asset_id = response.json()["data"]["id"]
+        page = Page.objects.create(
+            title="Page", slug="page", path="/page/", og_image_id=asset_id,
+        )
+        self.assertEqual(self.delete_json(f"/dashboard/api/media/{asset_id}/").status_code, 409)
+        page.delete()
+        html_delete = self.client.get(f"/dashboard/media/{asset_id}/delete/")
+        self.assertEqual(html_delete.status_code, 200)
+        self.assertEqual(self.delete_json(f"/dashboard/api/media/{asset_id}/").status_code, 200)
+
+    def test_html_media_upload_and_permissions(self):
+        upload = SimpleUploadedFile("view.png", b"12345", content_type="image/png")
+        response = self.client.post("/dashboard/media/upload/", {
+            "title": "Через форму", "file": upload, "kind": "image", "folder": "Общие",
+        })
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(MediaAsset.objects.count(), 1)
+
+        self.client.force_login(self.viewer)
+        self.assertEqual(self.client.get("/dashboard/media/").status_code, 200)
+        blocked = self.client.post("/dashboard/media/upload/", {
+            "title": "Нельзя", "file": SimpleUploadedFile("x.png", b"1"), "kind": "image",
+        })
+        self.assertEqual(blocked.status_code, 403)
+
+    def test_media_validator_direct(self):
+        valid = SimpleUploadedFile("a.webp", b"123")
+        validate_image_file(valid)
+        with self.assertRaises(ValidationError):
+            validate_image_file(SimpleUploadedFile("a.exe", b"123"))
+
+
+# ---------------------------------------------------------------------------
+# Seed command
+# ---------------------------------------------------------------------------
+
+class SeedTests(TestCase):
+    def test_seed_is_idempotent_and_complete(self):
+        out = seed_content()
+        self.assertIn("Pages: 7", out)
+        self.assertEqual(Page.objects.count(), 7)
+        self.assertEqual(Section.objects.count(), 40)
+        self.assertEqual(Section.objects.filter(is_repeatable=True).count(), 2)
+        self.assertEqual(Section.objects.filter(is_repeatable=False).count(), 38)
+        self.assertEqual(Card.objects.count(), 152)
+        self.assertEqual(PageSection.objects.count(), 9)
+
+        self.assertTrue(all(p.status == Status.PUBLISHED and p.is_visible for p in Page.objects.all()))
+        self.assertTrue(all(s.status == Status.PUBLISHED and s.is_visible for s in Section.objects.all()))
+        self.assertTrue(all(c.status == Status.PUBLISHED and c.is_visible for c in Card.objects.all()))
+        self.assertTrue(all(
+            p.status == Status.PUBLISHED and p.is_visible
+            for p in PageSection.objects.all()
+        ))
+
+        # Placements: CTA on every page, route map on home + ossetia.
+        self.assertEqual(PageSection.objects.filter(section__section_type="cta").count(), 7)
+        self.assertEqual(PageSection.objects.filter(section__section_type="route_map").count(), 2)
+        self.assertEqual(Page.objects.get(slug="home").page_sections.count(), 2)
+        self.assertEqual(Page.objects.get(slug="bureau").page_sections.count(), 1)
+
+        # Content and overrides match the public site.
+        hero = Section.objects.get(page__slug="home", section_type="home_hero")
+        self.assertEqual(hero.title, "Осетия с теми, кто здесь дома.")
+        self.assertEqual(hero.cards.count(), 5)
+        self.assertEqual(hero.background_image_path, "images/hero-home.ed0604ec69.webp")
+        self.assertEqual(HomeHeroSection.objects.count(), 1)
+        self.assertEqual(HomeHeroCard.objects.count(), 5)
+        self.assertEqual(RouteMapPointCard.objects.count(), 7)
+
+        bureau_cta = PageSection.objects.get(page__slug="bureau", section__section_type="cta")
+        self.assertEqual(bureau_cta.effective()["title"], "Одна команда. Один регион. Одна ответственность за результат.")
+        self.assertEqual(bureau_cta.effective()["cta_label"], "Обсудить поездку")
+        self.assertEqual(
+            bureau_cta.effective()["image_path"],
+            "images/route-fiagdon-wide.fb3491edb1.webp",
+        )
+
+        # Second run updates in place and keeps ids stable.
+        hero_card_ids = list(hero.cards.order_by("order").values_list("pk", flat=True))
+        placement_ids = list(PageSection.objects.order_by("pk").values_list("pk", flat=True))
+        seed_content()
+        self.assertEqual(Page.objects.count(), 7)
+        self.assertEqual(Section.objects.count(), 40)
+        self.assertEqual(Card.objects.count(), 152)
+        self.assertEqual(PageSection.objects.count(), 9)
+        self.assertEqual(list(hero.cards.order_by("order").values_list("pk", flat=True)), hero_card_ids)
+        self.assertEqual(list(PageSection.objects.order_by("pk").values_list("pk", flat=True)), placement_ids)
+
+        # Extra cards in a seeded section are pruned.
+        extra = Card.objects.create(
+            section=hero, card_type="home_hero_card", title="Лишняя", value="0", order=99,
+        )
+        seed_content()
+        self.assertFalse(Card.objects.filter(pk=extra.pk).exists())
+        self.assertEqual(hero.cards.count(), 5)
+
+    def test_seed_reset_and_user(self):
+        seed_content()
+        admin = make_user("seed_admin", "admin")
+        extra_page = Page.objects.create(title="Extra", slug="extra", path="/extra/")
+        out = io.StringIO()
+        call_command("seed_dashboard", reset=True, user="seed_admin", stdout=out)
+        self.assertFalse(Page.objects.filter(pk=extra_page.pk).exists())
+        self.assertEqual(Page.objects.count(), 7)
+        self.assertEqual(Section.objects.count(), 40)
+        self.assertEqual(Card.objects.count(), 152)
+        self.assertEqual(Page.objects.get(slug="home").created_by, admin)
+        self.assertEqual(Page.objects.get(slug="home").updated_by, admin)
+        first_card = Card.objects.order_by("pk").first()
+        self.assertEqual(first_card.created_by, admin)
+        self.assertEqual(first_card.updated_by, admin)
+        self.assertIn("Done: 7 pages, 40 sections, 152 cards, 9 placements.", out.getvalue())
+
+    def test_seed_has_all_types_and_required_sections(self):
+        seed_content()
+        for page in Page.objects.all():
+            self.assertTrue(page.seo_title)
+            self.assertTrue(page.seo_description)
+            self.assertTrue(page.page_sections.exists(), page.slug)
+        self.assertEqual(set(Section.objects.filter(is_repeatable=True).values_list("section_type", flat=True)), {"cta", "route_map"})
+        self.assertTrue(SECTION_TYPES["cta"].repeatable)
+        self.assertTrue(CARD_TYPES["home_hero_card"].section_code == "home_hero")
+
+
+# ---------------------------------------------------------------------------
+# Previews and dashboard screens
+# ---------------------------------------------------------------------------
+
+class PreviewAndScreenTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        seed_content()
+        cls.admin = make_user("preview_admin", "admin")
+        cls.viewer = make_user("preview_viewer", "viewer")
+
+    def setUp(self):
+        self.client = Client()
+        self.client.force_login(self.admin)
+        self.home = Page.objects.get(slug="home")
+
+    def test_all_page_previews_render_with_real_content(self):
+        expected = {
+            "home": ["Осетия с теми, кто здесь дома.", "Почему нам доверяют", "Кухня как способ понять дом."],
+            "bureau": ["Бюро, которое знает Осетию изнутри.", "Династийность", "Скачать презентацию БЮРО"],
+            "ossetia": ["Об Осетии.", "Даргавс", "Парк Отель Владикавказ", "Сыроварня"],
+            "dmc-mice": ["DMC и MICE в Северной Осетии.", "Аудит задачи", "Командный формат без шаблонов."],
+            "programs": ["Краткосрочные туры", "Осетия за 1 день", "Гастрономическая Осетия"],
+            "exclusive": ["Эксклюзив.", "Хранители башен", "Локальные истории"],
+            "contacts": ["Контакты.", "+7 (928) 938-40-04", "проспект Коста, 93", "Оставьте заявку"],
+        }
+        for page in Page.objects.all():
+            response = self.client.get(reverse("dashboard:preview_page", args=[page.id]))
+            self.assertEqual(response.status_code, 200, page.slug)
+            html = response.content.decode("utf-8")
+            self.assertIn(f'data-page="{page.slug}"', html)
+            for needle in expected[page.slug]:
+                self.assertIn(needle, html, f"{page.slug}: {needle}")
+            self.assertIn("/assets/css/styles.css", html)
+            self.assertIn("final-cta", html)
+            self.assertIn('class="footer"', html)
+
+    def test_all_section_and_card_previews_render(self):
+        for section in Section.objects.all():
+            response = self.client.get(reverse("dashboard:section_preview", args=[section.id]))
+            self.assertEqual(response.status_code, 200, section.section_type)
+        # Every section placement preview renders with effective overrides.
+        for placement in PageSection.objects.all():
+            response = self.client.get(
+                reverse("dashboard:section_preview", args=[placement.section_id]) + f"?placement={placement.pk}"
+            )
+            self.assertEqual(response.status_code, 200)
+        # All card types render at least once (all seeded cards).
+        for card in Card.objects.all():
+            response = self.client.get(reverse("dashboard:card_preview", args=[card.id]))
+            self.assertEqual(response.status_code, 200, card.card_type)
+
+    def test_preview_overrides_and_route_map_placement(self):
+        bureau = Page.objects.get(slug="bureau")
+        response = self.client.get(reverse("dashboard:preview_page", args=[bureau.id]))
+        html = response.content.decode("utf-8")
+        self.assertIn("Одна команда. Один регион. Одна ответственность за результат.", html)
+        self.assertIn("Обсудить поездку", html)
+        self.assertIn("images/route-fiagdon-wide.fb3491edb1.webp", html)
+
+        ossetia = Page.objects.get(slug="ossetia")
+        html = self.client.get(reverse("dashboard:preview_page", args=[ossetia.id])).content.decode("utf-8")
+        self.assertIn("7 опорных точек", html)
+        self.assertIn("Собираем регион как цельную историю.", html)
+        self.assertEqual(html.count("atlas-item"), 7)
+
+    def test_previews_annotate_hidden_and_draft_content(self):
+        trust = Section.objects.get(page=self.home, section_type="home_trust")
+        trust.status = Status.DRAFT
+        trust.save()
+        card = trust.cards.first()
+        card.status = Status.DRAFT
+        card.is_visible = False
+        card.save()
+        bureau = Page.objects.get(slug="bureau")
+        placement = PageSection.objects.get(page=bureau, section__section_type="cta")
+        placement.is_visible = False
+        placement.status = Status.DRAFT
+        placement.save()
+
+        html = self.client.get(reverse("dashboard:preview_page", args=[self.home.id])).content.decode("utf-8")
+        self.assertIn("Секция в черновике.", html)
+        self.assertIn("data-pv-state=\"hidden draft\"", html)
+
+        html = self.client.get(reverse("dashboard:preview_page", args=[bureau.id])).content.decode("utf-8")
+        self.assertIn("Секция скрыта на этой странице.", html)
+        self.assertIn("Привязка PageSection в черновике.", html)
+
+        html = self.client.get(
+            reverse("dashboard:section_preview", args=[placement.section_id]) + f"?placement={placement.pk}"
+        ).content.decode("utf-8")
+        self.assertIn("Скрыта на странице", html)
+
+    def test_viewer_can_open_previews(self):
+        self.client.force_login(self.viewer)
+        self.assertEqual(self.client.get(reverse("dashboard:preview_page", args=[self.home.id])).status_code, 200)
+        section = Section.objects.get(page=self.home, section_type="home_hero")
+        self.assertEqual(self.client.get(reverse("dashboard:section_preview", args=[section.id])).status_code, 200)
+        card = section.cards.first()
+        self.assertEqual(self.client.get(reverse("dashboard:card_preview", args=[card.id])).status_code, 200)
+
+    def test_dashboard_screens_render(self):
+        page = self.home
+        section = Section.objects.get(page=page, section_type="home_hero")
+        card = section.cards.first()
+        placement = PageSection.objects.get(page=page, section__section_type="cta")
+        shared = Section.objects.get(section_type="route_map", is_repeatable=True)
+        urls = [
+            "/dashboard/pages/",
+            f"/dashboard/pages/{page.id}/",
+            f"/dashboard/pages/{page.id}/?section={section.id}",
+            f"/dashboard/pages/{page.id}/edit/",
+            "/dashboard/pages/new/",
+            f"/dashboard/pages/{page.id}/sections/new/",
+            f"/dashboard/sections/{section.id}/edit/",
+            f"/dashboard/cards/{card.id}/edit/",
+            "/dashboard/shared-sections/",
+            f"/dashboard/shared-sections/{shared.id}/",
+            "/dashboard/shared-sections/new/",
+            f"/dashboard/page-sections/{placement.id}/edit/",
+            "/dashboard/media/",
+            "/dashboard/api/docs/",
+        ]
+        for url in urls:
+            response = self.client.get(url)
+            self.assertEqual(response.status_code, 200, url)
+        html = self.client.get(f"/dashboard/pages/{page.id}/").content.decode("utf-8")
+        self.assertIn("Секции страницы", html)
+        self.assertIn("HomeHeroSection", html)
+        self.assertIn("HomeHeroCard", html)
+        # The card editor shows only fields relevant to the card type.
+        card_form = self.client.get(f"/dashboard/cards/{card.id}/edit/").content.decode("utf-8")
+        self.assertIn("Показатель hero-экрана", card_form)
+        self.assertNotIn("name=\"map_x\"", card_form)
+        self.assertNotIn("name=\"price\"", card_form)
+        self.assertIn("name=\"value\"", card_form)
+
+    def test_html_page_create_and_edit_flow(self):
+        response = self.client.post("/dashboard/pages/new/", {
+            "title": "HTML страница", "slug": "html-page", "path": "/html-page/",
+            "nav_label": "HTML", "description": "",
+            "seo_title": "HTML SEO", "seo_description": "HTML description",
+            "og_image": "", "og_image_path": "", "status": "draft", "order": 20,
+            "is_visible": "on",
+        })
+        self.assertEqual(response.status_code, 302)
+        page = Page.objects.get(slug="html-page")
+        self.assertEqual(page.created_by, self.admin)
+        self.assertEqual(page.path, "/html-page/")
+
+        edit = self.client.post(f"/dashboard/pages/{page.id}/edit/", {
+            "title": "HTML страница 2", "slug": "html-page", "path": "/html-page/",
+            "nav_label": "HTML", "description": "Описание",
+            "seo_title": "HTML SEO", "seo_description": "HTML description",
+            "og_image": "", "og_image_path": "images/hero-home.ed0604ec69.webp",
+            "status": "published", "order": 20, "is_visible": "on",
+        })
+        self.assertEqual(edit.status_code, 302)
+        page.refresh_from_db()
+        self.assertEqual(page.title, "HTML страница 2")
+        self.assertEqual(page.updated_by, self.admin)
+
+    def test_dashboard_page_editor_html_publish_action(self):
+        response = self.client.post(f"/dashboard/pages/{self.home.id}/publish/")
+        self.assertEqual(response.status_code, 302)
+        response = self.client.post(f"/dashboard/pages/{self.home.id}/draft/")
+        self.assertEqual(response.status_code, 302)
+        self.home.refresh_from_db()
+        self.assertEqual(self.home.status, Status.DRAFT)
+
+    def test_card_form_preserves_hidden_technical_fields(self):
+        section = Section.objects.get(page=self.home, section_type="home_hero")
+        card = section.cards.order_by("order").first()
+        original_config = dict(card.config)
+        response = self.client.post(f"/dashboard/cards/{card.id}/edit/", {
+            "card_type": "home_hero_card",
+            "title": "года в туризме", "value": "32", "label": "года в туризме",
+            "status": "draft", "order": "0", "is_visible": "on",
+        })
+        self.assertEqual(response.status_code, 302)
+        card.refresh_from_db()
+        self.assertEqual(card.config, original_config)
+        self.assertEqual(card.status, "draft")
+        self.assertTrue(card.is_visible)
+
+    def test_health_endpoint(self):
+        response = self.client.get("/health")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"ok": True, "status": "ok"})

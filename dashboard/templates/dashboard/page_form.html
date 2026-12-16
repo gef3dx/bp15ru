@@ -1,0 +1,87 @@
+{% extends 'dashboard/base.html' %}
+{% load static %}
+{% block title %}{{ title }}{% endblock %}
+{% block topbar_title %}{{ title }}{% endblock %}
+{% block crumbs %}<a href="{% url 'dashboard:page_list' %}">Страницы</a>{% if page %} → {{ page.title }}{% else %} → новая страница{% endif %}{% endblock %}
+{% block topbar_actions %}
+  {% if page %}<a class="dash-btn" href="{% url 'dashboard:page_editor' page.id %}">К секциям</a>
+  <a class="dash-btn" href="{% url 'dashboard:preview_page' page.id %}" target="_blank" rel="noopener">Превью</a>{% endif %}
+{% endblock %}
+{% block content %}
+  <div class="dash-form-page form-with-aside-page">
+    <div class="form-intro">
+      <div>
+        <div class="eyebrow-label">{% if page %}Настройки страницы{% else %}Новая страница{% endif %}</div>
+        <h2>{{ page.title|default:"Новая страница сайта" }}</h2>
+        <p>Основные параметры страницы, адрес, SEO и публикация. Секции и карточки редактируются отдельно в редакторе страницы.</p>
+      </div>
+      {% if page %}
+        <div class="current-card-thumb">
+          {% if page.og_image and page.og_image.file %}
+            <img src="{{ page.og_image.file.url }}" alt="">
+          {% elif page.og_image_path %}
+            <img src="{% if '://' in page.og_image_path or page.og_image_path|slice:':1' == '/' %}{{ page.og_image_path }}{% else %}{% static page.og_image_path %}{% endif %}" alt="">
+          {% else %}
+            <span aria-hidden="true">{{ page.title|slice:":1" }}</span>
+          {% endif %}
+        </div>
+      {% endif %}
+    </div>
+
+    <div class="form-with-aside">
+      <div class="form-main">
+        <form class="dash-form" method="post" novalidate>
+          {% csrf_token %}
+          {% if form.non_field_errors %}<div class="dash-message error" style="margin:0">{{ form.non_field_errors }}</div>{% endif %}
+          <div class="form-section">
+            <h3>Основные настройки страницы</h3>
+            <div class="form-grid">
+              {% include 'dashboard/partials/field.html' with field=form.title full=True %}
+              {% include 'dashboard/partials/field.html' with field=form.slug %}
+              {% include 'dashboard/partials/field.html' with field=form.path %}
+              {% include 'dashboard/partials/field.html' with field=form.nav_label %}
+              {% include 'dashboard/partials/field.html' with field=form.description full=True %}
+            </div>
+          </div>
+          <div class="form-section">
+            <h3>SEO и изображение для соцсетей</h3>
+            <div class="form-grid">
+              {% include 'dashboard/partials/field.html' with field=form.seo_title full=True %}
+              {% include 'dashboard/partials/field.html' with field=form.seo_description full=True %}
+              {% include 'dashboard/partials/field.html' with field=form.og_image %}
+              {% include 'dashboard/partials/field.html' with field=form.og_image_path %}
+            </div>
+          </div>
+          <div class="form-section">
+            <h3>Публикация и порядок</h3>
+            <div class="form-grid three">
+              {% include 'dashboard/partials/field.html' with field=form.status %}
+              {% include 'dashboard/partials/field.html' with field=form.order %}
+              {% include 'dashboard/partials/field.html' with field=form.is_visible %}
+            </div>
+          </div>
+          <div class="form-actions form-sticky">
+            <button class="dash-btn primary" type="submit">Сохранить страницу</button>
+            <a class="dash-btn" href="{% if page %}{% url 'dashboard:page_editor' page.id %}{% else %}{% url 'dashboard:page_list' %}{% endif %}">Отмена</a>
+          </div>
+        </form>
+      </div>
+
+      <aside class="form-aside">
+        <section class="aside-card">
+          <h3>Подсказка</h3>
+          <p><b>URL-путь</b> — адрес страницы на сайте, например <span class="mono">/bureau/</span>. Он должен начинаться и заканчиваться слешем.</p>
+          <p><b>SEO title</b> и <b>SEO description</b> нужны для поисковой выдачи и вкладки браузера. Без них страница не пройдёт проверку публикации.</p>
+          <p><b>Порядок</b> страниц также можно менять перетаскиванием карточек на общем списке страниц.</p>
+        </section>
+        {% if page and is_dashboard_admin %}
+          <section class="aside-card danger-zone">
+            <h3>Удаление страницы</h3>
+            <p class="small muted">Страница будет удалена вместе со всеми уникальными секциями и карточками. Это действие необратимо.</p>
+            <a class="dash-btn danger" href="{% url 'dashboard:page_delete' page.id %}">Удалить страницу</a>
+          </section>
+        {% endif %}
+      </aside>
+    </div>
+  </div>
+{% endblock %}

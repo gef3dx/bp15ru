@@ -1,0 +1,132 @@
+{% extends 'dashboard/base.html' %}
+{% block title %}{{ section.title }} — общая секция{% endblock %}
+{% block topbar_title %}{{ section.type_label }}{% endblock %}
+{% block crumbs %}Общие секции → {{ section.title }}{% endblock %}
+{% block topbar_actions %}
+  <a class="dash-btn" href="{% url 'dashboard:shared_sections' %}">К списку общих секций</a>
+  <a class="dash-btn" href="{% url 'dashboard:section_preview' section.id %}" target="_blank" rel="noopener">Превью</a>
+  {% if can_edit and section.section_type_info.card_types %}<a class="dash-btn primary" href="{% url 'dashboard:card_create' section.id %}">+ Добавить карточку</a>{% endif %}
+{% endblock %}
+{% block content %}
+  <div class="dash-message info" style="margin:0 0 16px">
+    <strong>Общая секция «{{ section.title }}»</strong> показывается сразу на нескольких страницах. Изменения текста и карточек увидят все эти страницы.
+    А порядок, видимость и индивидуальные тексты для конкретной страницы настраиваются в блоке «Где показывается секция» справа.
+  </div>
+
+  <div class="dash-editor shared-editor">
+    <section class="dash-pane">
+      <div class="dash-pane-head">
+        <div>
+          <h2>Содержимое секции</h2>
+          <div class="small muted">Тип: {{ section.type_label }} · <span class="mono">{{ section.model_name }}</span></div>
+        </div>
+        {% if section.status == 'published' %}<span class="dash-badge published">Опубликовано</span>{% else %}<span class="dash-badge draft">Черновик</span>{% endif %}
+      </div>
+      <div class="dash-pane-body">
+        <form class="dash-form" method="post" novalidate>
+          {% csrf_token %}
+          <input type="hidden" name="section_type" value="{{ section.section_type }}">
+          {% if form.non_field_errors %}<div class="dash-message error">{{ form.non_field_errors }}</div>{% endif %}
+          {% include 'dashboard/partials/section_form_fields.html' %}
+          <div class="form-actions form-sticky">
+            <button class="dash-btn primary" type="submit">Сохранить изменения</button>
+            {% if can_edit %}
+              <button class="dash-btn green" type="submit" formaction="{% url 'dashboard:section_publish' section.id %}">Опубликовать секцию</button>
+              <button class="dash-btn" type="submit" formaction="{% url 'dashboard:section_draft' section.id %}">В черновик</button>
+            {% endif %}
+            {% if is_dashboard_admin %}<a class="dash-btn danger" href="{% url 'dashboard:section_delete' section.id %}">Удалить общую секцию</a>{% endif %}
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <div class="shared-side">
+      <section class="dash-pane mb">
+        <div class="dash-pane-head">
+          <div>
+            <h2>Где показывается секция</h2>
+            <div class="small muted">Одна и та же секция на разных страницах. Нажмите «Настроить», чтобы изменить тексты только для одной страницы.</div>
+          </div>
+          <span class="dash-badge count">{{ placements|length }}</span>
+        </div>
+        <div class="dash-pane-body" style="padding:0">
+          <table class="dash-table">
+            <thead><tr><th>Страница</th><th>Позиция</th><th>Состояние</th><th></th></tr></thead>
+            <tbody>
+              {% for placement in placements %}
+                <tr>
+                  <td>
+                    <a class="title-cell" href="{% url 'dashboard:page_editor' placement.page.id %}?section={{ section.id }}#cards-panel">{{ placement.page.title }}</a>
+                    <div class="subtle">{{ placement.page.path }}</div>
+                  </td>
+                  <td>{{ placement.order|add:1 }}</td>
+                  <td>
+                    {% if placement.is_visible %}<span class="dash-badge published">Видима</span>{% else %}<span class="dash-badge hidden">Скрыта</span>{% endif %}
+                    {% if placement.status == 'published' %}<span class="dash-badge published">Опубликована</span>{% else %}<span class="dash-badge draft">Черновик</span>{% endif %}
+                  </td>
+                  <td>
+                    <div class="dash-actions">
+                      <a class="dash-btn small" href="{% url 'dashboard:placement_edit' placement.id %}">Настроить</a>
+                      {% if can_edit %}
+                        <form method="post" action="{% url 'dashboard:page_section_toggle' placement.id %}">
+                          {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+                          <button class="dash-btn small" type="submit">{% if placement.is_visible %}Скрыть{% else %}Показать{% endif %}</button>
+                        </form>
+                        <form method="post" action="{% url 'dashboard:page_section_detach' placement.id %}" data-confirm="Отвязать секцию от страницы «{{ placement.page.title }}»?">
+                          {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+                          <button class="dash-btn small danger" type="submit">Отвязать</button>
+                        </form>
+                      {% endif %}
+                    </div>
+                  </td>
+                </tr>
+              {% empty %}
+                <tr><td colspan="4"><div class="empty">Секция ещё не привязана ни к одной странице.</div></td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% if can_edit %}
+          <div class="dash-pane-body attach-box">
+            <h3 class="mini-title">Добавить ещё одну страницу</h3>
+            <form class="dash-form" method="post" action="{% url 'dashboard:shared_section_attach' section.id %}">
+              {% csrf_token %}
+              <div class="form-grid">
+                {% include 'dashboard/partials/field.html' with field=attach_form.page %}
+                {% include 'dashboard/partials/field.html' with field=attach_form.order %}
+              </div>
+              <div class="form-actions"><button class="dash-btn primary" type="submit">Привязать к странице</button></div>
+            </form>
+          </div>
+        {% endif %}
+      </section>
+
+      <section class="dash-pane">
+        <div class="dash-pane-head">
+          <div>
+            <h2>Карточки секции</h2>
+            <div class="small muted">Общие для всех страниц. Порядок меняется перетаскиванием.</div>
+          </div>
+          <span class="dash-badge count">{{ cards|length }}</span>
+        </div>
+        <div class="dash-pane-body">
+          {% if section.section_type_info.card_types %}
+            <div class="card-list"{% if can_edit %} data-sortable data-reorder-kind="cards"
+                 data-reorder-url="{% url 'dashboard:card_reorder' section.id %}"{% endif %}>
+              {% for card in cards %}
+                {% include 'dashboard/partials/card_row.html' with card=card %}
+              {% empty %}
+                <div class="empty">
+                  <p>В секции пока нет карточек.</p>
+                  {% if can_edit %}<a class="dash-btn primary" href="{% url 'dashboard:card_create' section.id %}">+ Добавить первую карточку</a>{% endif %}
+                </div>
+              {% endfor %}
+            </div>
+          {% else %}
+            <div class="empty">Это текстовая секция без карточек.</div>
+          {% endif %}
+        </div>
+      </section>
+    </div>
+  </div>
+{% endblock %}

@@ -1,0 +1,61 @@
+{% load static %}<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Контент-панель{% endblock %} — БЮРО путешествий</title>
+  <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=20261216-3">
+  {% block head %}{% endblock %}
+</head>
+<body class="dash">
+  <form id="csrf-holder" style="display:none">{% csrf_token %}</form>
+  <div class="dash-shell">
+    <aside class="dash-sidebar">
+      <a class="dash-brand" href="{% url 'dashboard:page_list' %}">БЮРО <span>CMS</span></a>
+      <nav class="dash-nav" aria-label="Разделы панели">
+        <a href="{% url 'dashboard:page_list' %}" class="{% if nav == 'pages' %}active{% endif %}">
+          <span class="dash-nav-icon">▤</span> Страницы и контент
+        </a>
+        <a href="{% url 'dashboard:shared_sections' %}" class="{% if nav == 'shared' %}active{% endif %}">
+          <span class="dash-nav-icon">⇄</span> Общие секции
+        </a>
+        <a href="{% url 'dashboard:media_library' %}" class="{% if nav == 'media' %}active{% endif %}">
+          <span class="dash-nav-icon">▧</span> Медиатека
+        </a>
+        <a href="{% url 'dashboard:api_docs' %}" class="{% if nav == 'api' %}active{% endif %}">
+          <span class="dash-nav-icon">⌘</span> API
+        </a>
+        <a href="/" target="_blank" rel="noopener">
+          <span class="dash-nav-icon">↗</span> Открыть сайт
+        </a>
+      </nav>
+      <div class="dash-sidebar-tip">
+        <b>Как редактировать</b>
+        <span>1. Откройте страницу.</span>
+        <span>2. Выберите секцию.</span>
+        <span>3. Редактируйте карточки справа.</span>
+      </div>
+      <div class="dash-user">
+        <strong>{{ request.user.get_full_name|default:request.user.username }}</strong>
+        {{ dashboard_role_label }}
+        <span class="dash-role">{{ dashboard_role|default:"нет роли" }}</span>
+      </div>
+    </aside>
+    <main class="dash-main">
+      <header class="dash-topbar">
+        <div>
+          <h1>{% block topbar_title %}Контент-панель{% endblock %}</h1>
+          <div class="dash-crumbs">{% block crumbs %}Страницы → Секции → Карточки{% endblock %}</div>
+        </div>
+        <div class="dash-topbar-actions">{% block topbar_actions %}{% endblock %}</div>
+      </header>
+      {% for message in messages %}
+        <div class="dash-message {{ message.tags }}">{{ message }}</div>
+      {% endfor %}
+      <div class="dash-content">{% block content %}{% endblock %}</div>
+    </main>
+  </div>
+  <script src="{% static 'js/dashboard.js' %}?v=20261216-3"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

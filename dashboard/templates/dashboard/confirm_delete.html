@@ -1,0 +1,20 @@
+{% extends 'dashboard/base.html' %}
+{% block title %}{{ title }}{% endblock %}
+{% block topbar_title %}Подтверждение удаления{% endblock %}
+{% block crumbs %}{{ title }}{% endblock %}
+{% block content %}
+  <div class="dash-card">
+    <div class="dash-card-head">
+      <h2>{{ title }}</h2>
+    </div>
+    <div class="dash-card-body">
+      <p>{{ warning }}</p>
+      {% if object %}<p class="small muted">Объект: {{ object }}</p>{% endif %}
+      <form class="form-actions" method="post">
+        {% csrf_token %}
+        <button class="dash-btn danger" type="submit">Да, удалить</button>
+        <a class="dash-btn" href="{{ cancel_url }}">Отмена</a>
+      </form>
+    </div>
+  </div>
+{% endblock %}

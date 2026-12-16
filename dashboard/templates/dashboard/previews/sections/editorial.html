@@ -1,0 +1,203 @@
+{% load static %}{% with e=section.effective t=section.obj.section_type %}
+{% if t == 'home_dmc' %}
+  <section class="section bluewash" {% if e.anchor %}id="{{ e.anchor }}"{% endif %}>
+    <div class="container">
+      <div class="editorial-split">
+        <div class="reveal">
+          {% if e.eyebrow %}<div class="eyebrow">{{ e.eyebrow }}</div>{% endif %}
+          <h2>{{ e.title }}</h2>
+          {% if e.subtitle %}<p class="lead">{{ e.subtitle }}</p>{% endif %}
+          {% if section.cards %}
+            <div class="grid-2" style="margin:34px 0">
+              {% for card in section.cards %}{% include 'dashboard/previews/card.html' with card=card %}{% endfor %}
+            </div>
+          {% endif %}
+          {% if e.cta_label %}
+            <a class="btn" href="{{ e.cta_url|default:'#' }}"{% if not e.cta_url or e.cta_url == '#' %} data-open-form=""{% endif %}>{{ e.cta_label }} <span class="arrow">→</span></a>
+          {% endif %}
+        </div>
+        <div class="editorial-img reveal delay-1">
+          {% if section.image_url %}<img alt="{{ e.image_alt }}" loading="lazy" src="{{ section.image_url }}">{% endif %}
+        </div>
+      </div>
+    </div>
+  </section>
+
+{% elif t == 'home_team' %}
+  <section class="section stone" {% if e.anchor %}id="{{ e.anchor }}"{% endif %}>
+    <div class="container">
+      <div class="editorial-split reverse">
+        <div class="editorial-img reveal">
+          {% if section.image_url %}<img alt="{{ e.image_alt }}" loading="lazy" src="{{ section.image_url }}">{% endif %}
+        </div>
+        <div class="reveal delay-1">
+          {% if e.eyebrow %}<div class="eyebrow">{{ e.eyebrow }}</div>{% endif %}
+          <h2>{{ e.title }}</h2>
+          {% if e.subtitle %}<p class="lead">{{ e.subtitle }}</p>{% endif %}
+          {% if e.description %}<p class="muted">{{ e.description }}</p>{% endif %}
+          {% if e.cta_label %}<a class="link-arrow" href="{{ e.cta_url|default:'#' }}">{{ e.cta_label }}</a>{% endif %}
+          {% if section.cards %}
+            <div class="grid-2" style="margin-top:26px">
+              {% for card in section.cards %}{% include 'dashboard/previews/card.html' with card=card %}{% endfor %}
+            </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </section>
+
+{% elif t == 'bureau_about' %}
+  <section class="section" {% if e.anchor %}id="{{ e.anchor }}"{% endif %}>
+    <div class="container">
+      <div class="editorial-split">
+        <div class="reveal">
+          {% if e.eyebrow %}<div class="eyebrow">{{ e.eyebrow }}</div>{% endif %}
+          <h2>{{ e.title }}</h2>
+          {% if e.subtitle %}<p class="lead">{{ e.subtitle }}</p>{% endif %}
+          {% if section.cards %}
+            <div class="stats-row">
+              {% for card in section.cards %}{% include 'dashboard/previews/card.html' with card=card %}{% endfor %}
+            </div>
+          {% endif %}
+        </div>
+        <div class="editorial-img reveal delay-1">
+          {% if section.image_url %}<img alt="{{ e.image_alt }}" loading="lazy" src="{{ section.image_url }}">{% endif %}
+        </div>
+      </div>
+    </div>
+  </section>
+
+{% elif t == 'bureau_dynasty' %}
+  <section class="section bluewash" {% if e.anchor %}id="{{ e.anchor }}"{% endif %}>
+    <div class="container">
+      <div class="editorial-split reverse">
+        <div class="reveal">
+          {% if e.eyebrow %}<div class="eyebrow">{{ e.eyebrow }}</div>{% endif %}
+          <p class="quote">{{ e.title }}</p>
+        </div>
+        <div class="reveal delay-1">
+          {% if e.subtitle %}<p class="lead">{{ e.subtitle }}</p>{% endif %}
+          {% if e.description %}<p class="muted">{{ e.description }}</p>{% endif %}
+        </div>
+      </div>
+    </div>
+  </section>
+
+{% elif t == 'bureau_presentation' %}
+  <section class="section" {% if e.anchor %}id="{{ e.anchor }}"{% endif %}>
+    <div class="container">
+      {% if e.eyebrow %}<div class="eyebrow">{{ e.eyebrow }}</div>{% endif %}
+      {% if e.cta_label %}
+        <div style="margin-top:12px">
+          <a class="btn outline-dark" href="{% if '://' in e.cta_url or e.cta_url|slice:':1' == '/' %}{{ e.cta_url }}{% else %}{% static e.cta_url %}{% endif %}" download>
+            {{ e.cta_label }} <span class="arrow">↓</span>
+          </a>
+        </div>
+      {% endif %}
+    </div>
+  </section>
+
+{% elif t == 'exclusive_story' %}
+  <section class="section" {% if e.anchor %}id="{{ e.anchor }}"{% endif %}>
+    <div class="container">
+      <div class="editorial-split">
+        <div class="reveal">
+          {% if e.eyebrow %}<div class="eyebrow">{{ e.eyebrow }}</div>{% endif %}
+          <h2>{{ e.title }}</h2>
+          {% if e.subtitle %}<p class="lead">{{ e.subtitle }}</p>{% endif %}
+          {% if e.description %}<p class="muted">{{ e.description }}</p>{% endif %}
+        </div>
+        {% if section.cards %}
+          <div class="grid-3 reveal delay-1">
+            {% for card in section.cards %}{% include 'dashboard/previews/card.html' with card=card %}{% endfor %}
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+
+{% elif t == 'exclusive_experience' %}
+  <section class="section dark" {% if e.anchor %}id="{{ e.anchor }}"{% endif %}>
+    <div class="container">
+      <div class="editorial-split reverse">
+        <div class="editorial-img reveal">
+          {% if section.image_url %}<img alt="{{ e.image_alt }}" loading="lazy" src="{{ section.image_url }}">{% endif %}
+        </div>
+        <div class="reveal delay-1">
+          {% if e.eyebrow %}<div class="eyebrow light">{{ e.eyebrow }}</div>{% endif %}
+          <h2>{{ e.title }}</h2>
+          {% if e.subtitle %}<p class="lead">{{ e.subtitle }}</p>{% endif %}
+          {% if e.description %}<p style="color:rgba(255,255,255,.65)">{{ e.description }}</p>{% endif %}
+        </div>
+      </div>
+    </div>
+  </section>
+
+{% elif t == 'dmc_partnership' %}
+  <section class="section dark" {% if e.anchor %}id="{{ e.anchor }}"{% endif %}>
+    <div class="container">
+      <div class="dark-panel" style="padding:0;background:transparent">
+        <div class="editorial-split">
+          <div class="reveal">
+            {% if e.eyebrow %}<div class="eyebrow light">{{ e.eyebrow }}</div>{% endif %}
+            <h2>{{ e.title }}</h2>
+            {% if e.subtitle %}<p class="lead">{{ e.subtitle }}</p>{% endif %}
+            <div class="hero-actions">
+              {% if e.cta_label %}
+                <a class="btn light" href="{{ e.cta_url|default:'#' }}"{% if not e.cta_url or e.cta_url == '#' %} data-open-form=""{% endif %}>{{ e.cta_label }} <span class="arrow">→</span></a>
+              {% endif %}
+              {% if e.secondary_cta_label %}
+                <a class="btn outline" href="{{ e.secondary_cta_url|default:'#' }}">{{ e.secondary_cta_label }}</a>
+              {% endif %}
+            </div>
+          </div>
+          {% if section.cards %}
+            <div class="grid-2 reveal delay-1">
+              {% for card in section.cards %}{% include 'dashboard/previews/card.html' with card=card %}{% endfor %}
+            </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </section>
+
+{% elif t == 'contacts_office' %}
+  <section class="section stone" {% if e.anchor %}id="{{ e.anchor }}"{% endif %}>
+    <div class="container">
+      <div class="section-head reveal">
+        <div>
+          {% if e.eyebrow %}<div class="eyebrow">{{ e.eyebrow }}</div>{% endif %}
+          <h2>{{ e.title }}</h2>
+        </div>
+        {% if e.subtitle %}<p>{{ e.subtitle }}</p>{% endif %}
+      </div>
+      <div class="grid-2">
+        {% for card in section.cards %}{% include 'dashboard/previews/card.html' with card=card %}{% endfor %}
+        <div class="editorial-img reveal delay-1" style="min-height:500px">
+          {% if section.image_url %}<img alt="{{ e.image_alt }}" loading="lazy" src="{{ section.image_url }}">{% endif %}
+        </div>
+      </div>
+    </div>
+  </section>
+
+{% else %}
+  <section class="section" {% if e.anchor %}id="{{ e.anchor }}"{% endif %}>
+    <div class="container">
+      <div class="editorial-split">
+        <div class="reveal">
+          {% if e.eyebrow %}<div class="eyebrow">{{ e.eyebrow }}</div>{% endif %}
+          <h2>{{ e.title }}</h2>
+          {% if e.subtitle %}<p class="lead">{{ e.subtitle }}</p>{% endif %}
+          {% if e.description %}<p class="muted">{{ e.description }}</p>{% endif %}
+          {% if e.cta_label %}
+            <a class="btn" href="{{ e.cta_url|default:'#' }}">{{ e.cta_label }} <span class="arrow">→</span></a>
+          {% endif %}
+        </div>
+        <div class="editorial-img reveal delay-1">
+          {% if section.image_url %}<img alt="{{ e.image_alt }}" loading="lazy" src="{{ section.image_url }}">{% endif %}
+        </div>
+      </div>
+    </div>
+  </section>
+{% endif %}
+{% endwith %}

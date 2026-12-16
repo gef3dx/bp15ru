@@ -1,0 +1,116 @@
+{% extends 'dashboard/base.html' %}
+{% block title %}API{% endblock %}
+{% block topbar_title %}JSON API контент-панели{% endblock %}
+{% block crumbs %}Session auth · CSRF · роли admin / editor / viewer{% endblock %}
+{% block content %}
+  <div class="dash-message info" style="margin:0 0 16px">
+    API использует обычную Django-сессию и CSRF-токен. Для мутирующих запросов из JS передавайте заголовок
+    <strong>X-CSRFToken</strong> и <strong>Content-Type: application/json</strong>. Ответы имеют вид
+    <code>{"ok": true, "data": ...}</code> или <code>{"ok": false, "error": ..., "errors": ...}</code>.
+  </div>
+
+  <section class="dash-pane mb">
+    <div class="dash-pane-head"><h2>Права ролей</h2></div>
+    <div class="dash-pane-body">
+      <table class="dash-table">
+        <thead><tr><th>Роль</th><th>Чтение / превью</th><th>Создание, правка, порядок, публикация</th><th>Удаление</th></tr></thead>
+        <tbody>
+          <tr><td><span class="dash-badge shared">admin</span></td><td>Да</td><td>Да</td><td>Всё: Page, уникальные и общие Section, Card, PageSection, Media</td></tr>
+          <tr><td><span class="dash-badge unique">editor</span></td><td>Да</td><td>Да</td><td>Уникальные Section, Card, PageSection; без Page, общих Section и Media</td></tr>
+          <tr><td><span class="dash-badge count">viewer</span></td><td>Да</td><td>Нет (403)</td><td>Нет (403)</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="dash-pane mb">
+    <div class="dash-pane-head"><h2>Page</h2></div>
+    <div class="dash-pane-body" style="padding:0">
+      <table class="dash-table">
+        <thead><tr><th>Метод и адрес</th><th>Назначение</th><th>Тело / параметры</th></tr></thead>
+        <tbody>
+          <tr><td><code>GET /dashboard/api/pages/</code></td><td>Список страниц</td><td><code>q</code>, <code>status=draft|published</code></td></tr>
+          <tr><td><code>POST /dashboard/api/pages/</code></td><td>Создать Page</td><td>title, slug, path, SEO, status, order, is_visible</td></tr>
+          <tr><td><code>GET /dashboard/api/pages/&lt;id&gt;/</code></td><td>Карточка Page</td><td>—</td></tr>
+          <tr><td><code>PATCH /dashboard/api/pages/&lt;id&gt;/</code></td><td>Обновить Page</td><td>поля Page</td></tr>
+          <tr><td><code>DELETE /dashboard/api/pages/&lt;id&gt;/</code></td><td>Удалить Page (admin)</td><td>—</td></tr>
+          <tr><td><code>POST /dashboard/api/pages/reorder/</code></td><td>Порядок страниц</td><td><code>{"ids": [1, 2, ...]}</code></td></tr>
+          <tr><td><code>POST /dashboard/api/pages/&lt;id&gt;/publish/</code></td><td>Опубликовать страницу и видимые вложенные элементы</td><td>—</td></tr>
+          <tr><td><code>POST /dashboard/api/pages/&lt;id&gt;/draft/</code></td><td>Перевести страницу в черновик</td><td>—</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="dash-pane mb">
+    <div class="dash-pane-head"><h2>Section</h2></div>
+    <div class="dash-pane-body" style="padding:0">
+      <table class="dash-table">
+        <thead><tr><th>Метод и адрес</th><th>Назначение</th><th>Тело / параметры</th></tr></thead>
+        <tbody>
+          <tr><td><code>GET /dashboard/api/sections/</code></td><td>Список секций</td><td><code>page</code>, <code>page_slug</code>, <code>section_type</code>, <code>status</code>, <code>repeatable</code>, <code>q</code>, <code>cards=1</code></td></tr>
+          <tr><td><code>POST /dashboard/api/sections/</code></td><td>Создать Section</td><td><code>section_type</code>; для уникальной обязателен <code>page_id</code>; для общей можно передать <code>title</code> и <code>page_id</code> для привязки, либо <code>section_id</code> существующей общей секции для привязки</td></tr>
+          <tr><td><code>GET /dashboard/api/sections/&lt;id&gt;/</code></td><td>Секция с карточками</td><td>—</td></tr>
+          <tr><td><code>PATCH /dashboard/api/sections/&lt;id&gt;/</code></td><td>Обновить Section</td><td>поля Section</td></tr>
+          <tr><td><code>DELETE /dashboard/api/sections/&lt;id&gt;/</code></td><td>Удалить Section</td><td>editor — только уникальную; admin — любую</td></tr>
+          <tr><td><code>POST /dashboard/api/sections/reorder/</code></td><td>Порядок секций страницы</td><td><code>{"page_id": 1, "items": [{"kind": "unique|shared", "id": 1}]}</code> или <code>{"page_id": 1, "ids": [...]}</code> для уникальных</td></tr>
+          <tr><td><code>POST /dashboard/api/sections/&lt;id&gt;/publish/</code></td><td>Опубликовать секцию и видимые карточки</td><td>—</td></tr>
+          <tr><td><code>POST /dashboard/api/sections/&lt;id&gt;/draft/</code></td><td>В черновик</td><td>—</td></tr>
+          <tr><td><code>GET/POST /dashboard/api/pages/&lt;id&gt;/sections/</code></td><td>Секции страницы (уникальные + общие привязки) / создать или привязать</td><td><code>items</code> для reorder находится на <code>/sections/reorder/</code></td></tr>
+          <tr><td><code>POST /dashboard/api/pages/&lt;id&gt;/sections/reorder/</code></td><td>Порядок секций страницы</td><td><code>{"items": [{"kind": "...", "id": ...}]}</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="dash-pane mb">
+    <div class="dash-pane-head"><h2>Card</h2></div>
+    <div class="dash-pane-body" style="padding:0">
+      <table class="dash-table">
+        <thead><tr><th>Метод и адрес</th><th>Назначение</th><th>Тело / параметры</th></tr></thead>
+        <tbody>
+          <tr><td><code>GET /dashboard/api/cards/</code></td><td>Список карточек</td><td><code>section</code>, <code>card_type</code>, <code>status</code>, <code>q</code></td></tr>
+          <tr><td><code>POST /dashboard/api/cards/</code></td><td>Создать Card</td><td><code>section_id</code>, <code>card_type</code> + поля карточки</td></tr>
+          <tr><td><code>GET /dashboard/api/cards/&lt;id&gt;/</code></td><td>Карточка</td><td>—</td></tr>
+          <tr><td><code>PATCH /dashboard/api/cards/&lt;id&gt;/</code></td><td>Обновить Card</td><td>поля card, при необходимости section_id/card_type</td></tr>
+          <tr><td><code>DELETE /dashboard/api/cards/&lt;id&gt;/</code></td><td>Удалить Card</td><td>—</td></tr>
+          <tr><td><code>POST /dashboard/api/cards/reorder/</code></td><td>Порядок карточек секции</td><td><code>{"section_id": 1, "ids": [3, 4, 5]}</code></td></tr>
+          <tr><td><code>POST /dashboard/api/cards/&lt;id&gt;/publish/</code></td><td>Опубликовать карточку</td><td>—</td></tr>
+          <tr><td><code>POST /dashboard/api/cards/&lt;id&gt;/draft/</code></td><td>В черновик</td><td>—</td></tr>
+          <tr><td><code>GET/POST /dashboard/api/sections/&lt;id&gt;/cards/</code></td><td>Карточки секции / создать</td><td><code>card_type</code> + поля</td></tr>
+          <tr><td><code>POST /dashboard/api/sections/&lt;id&gt;/cards/reorder/</code></td><td>Порядок карточек</td><td><code>{"ids": [...]}</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="dash-pane mb">
+    <div class="dash-pane-head"><h2>PageSection (shared placements)</h2></div>
+    <div class="dash-pane-body" style="padding:0">
+      <table class="dash-table">
+        <thead><tr><th>Метод и адрес</th><th>Назначение</th><th>Тело / параметры</th></tr></thead>
+        <tbody>
+          <tr><td><code>GET /dashboard/api/page-sections/</code></td><td>Список привязок</td><td><code>page</code></td></tr>
+          <tr><td><code>POST /dashboard/api/page-sections/</code></td><td>Привязать общую Section к Page</td><td><code>page_id</code>, <code>section_id</code>, order, is_visible, status, overrides</td></tr>
+          <tr><td><code>GET/PATCH/DELETE /dashboard/api/page-sections/&lt;id&gt;/</code></td><td>Просмотр / изменение / отвязка</td><td>order, is_visible, status, overrides</td></tr>
+          <tr><td><code>POST /dashboard/api/page-sections/reorder/</code></td><td>Порядок элементов страницы</td><td><code>{"page_id": 1, "items": [...]}</code></td></tr>
+          <tr><td><code>POST /dashboard/api/page-sections/&lt;id&gt;/publish/</code></td><td>Опубликовать привязку (общая секция должна быть published)</td><td>—</td></tr>
+          <tr><td><code>POST /dashboard/api/page-sections/&lt;id&gt;/draft/</code></td><td>Привязка в черновик</td><td>—</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="dash-pane">
+    <div class="dash-pane-head"><h2>Media</h2></div>
+    <div class="dash-pane-body" style="padding:0">
+      <table class="dash-table">
+        <thead><tr><th>Метод и адрес</th><th>Назначение</th><th>Тело / параметры</th></tr></thead>
+        <tbody>
+          <tr><td><code>GET/POST /dashboard/api/media/</code></td><td>Список / загрузка файла</td><td><code>multipart/form-data</code>: title, file, kind, alt, caption, folder</td></tr>
+          <tr><td><code>DELETE /dashboard/api/media/&lt;id&gt;/</code></td><td>Удалить неиспользуемый файл (admin)</td><td>—</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+{% endblock %}

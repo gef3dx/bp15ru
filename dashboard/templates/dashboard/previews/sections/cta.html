@@ -1,0 +1,17 @@
+{% with e=section.effective %}
+<section class="final-cta" {% if e.anchor %}id="{{ e.anchor }}"{% endif %}>
+  {% if section.image_url %}
+    <img alt="{{ e.image_alt|default:'Горы Северной Осетии' }}" loading="lazy" src="{{ section.image_url }}">
+  {% elif section.background_url %}
+    <img alt="{{ e.image_alt|default:'Горы Северной Осетии' }}" loading="lazy" src="{{ section.background_url }}">
+  {% endif %}
+  <div class="container reveal">
+    {% if e.eyebrow %}<div class="eyebrow light">{{ e.eyebrow }}</div>{% endif %}
+    <h2>{{ e.title }}</h2>
+    {% if e.subtitle %}<p>{{ e.subtitle }}</p>{% endif %}
+    {% if e.cta_label %}
+      <a class="btn light" href="{{ e.cta_url|default:'#' }}"{% if not e.cta_url or e.cta_url == '#' %} data-open-form=""{% endif %}>{{ e.cta_label }} <span class="arrow">→</span></a>
+    {% endif %}
+  </div>
+</section>
+{% endwith %}

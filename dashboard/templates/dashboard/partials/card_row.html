@@ -1,0 +1,57 @@
+{% load static %}
+<div class="card-row"{% if can_edit %} data-drag-id="{{ card.id }}" data-kind="card"{% endif %}
+     data-search-text="{{ card.title }} {{ card.model_name }} {{ card.type_label }}">
+  {% if can_edit %}<div class="drag-handle" title="Перетащите, чтобы изменить порядок">⠿</div>{% else %}<div class="drag-handle" aria-hidden="true">·</div>{% endif %}
+  <div class="card-thumb">
+    {% if card.image and card.image.file %}
+      <img src="{{ card.image.file.url }}" alt="{{ card.image_alt|default:card.title }}" loading="lazy">
+    {% elif card.image_path %}
+      <img src="{% if '://' in card.image_path or card.image_path|slice:':1' == '/' %}{{ card.image_path }}{% else %}{% static card.image_path %}{% endif %}" alt="{{ card.image_alt|default:card.title }}" loading="lazy">
+    {% elif card.icon %}
+      <span class="card-thumb-icon">{{ card.icon }}</span>
+    {% elif card.value %}
+      <span class="card-thumb-icon card-thumb-value">{{ card.value }}</span>
+    {% else %}
+      <span class="card-thumb-icon">▤</span>
+    {% endif %}
+  </div>
+  <div class="card-main">
+    <a class="card-title" href="{% if can_edit %}{% url 'dashboard:card_edit' card.id %}{% else %}{% url 'dashboard:card_preview' card.id %}{% endif %}"{% if not can_edit %} target="_blank" rel="noopener"{% endif %}>{{ card.title|default:"Без заголовка" }}</a>
+    <div class="card-type">{{ card.type_label }}</div>
+    {% if card.text %}
+      <div class="card-snippet">{{ card.text|truncatechars:90 }}</div>
+    {% elif card.label and card.label != card.title %}
+      <div class="card-snippet">{{ card.label }}</div>
+    {% endif %}
+    <div class="card-meta">
+      {% if card.status == 'published' %}<span class="dash-badge published">Опубликовано</span>{% else %}<span class="dash-badge draft">Черновик</span>{% endif %}
+      {% if not card.is_visible %}<span class="dash-badge hidden">Скрыта</span>{% endif %}
+      {% if card.group_label %}<span class="dash-badge count">{{ card.group_label }}</span>{% endif %}
+      <span class="card-position">№ {{ card.order|add:1 }}</span>
+    </div>
+  </div>
+  <div class="card-actions">
+    {% if can_edit %}<a class="dash-btn small primary" href="{% url 'dashboard:card_edit' card.id %}">Изменить</a>{% endif %}
+    <details class="row-menu compact">
+      <summary class="dash-btn small" title="Другие действия" aria-label="Другие действия">⋯</summary>
+      <div class="row-menu-panel">
+        <a class="menu-item" href="{% url 'dashboard:card_preview' card.id %}" target="_blank" rel="noopener">Открыть превью</a>
+        {% if can_edit %}
+          <form method="post" action="{% url 'dashboard:card_toggle' card.id %}">
+            {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <button class="menu-item" type="submit">{% if card.is_visible %}Скрыть карточку{% else %}Показать карточку{% endif %}</button>
+          </form>
+          <form method="post" action="{% url 'dashboard:card_publish' card.id %}">
+            {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <button class="menu-item" type="submit">Опубликовать карточку</button>
+          </form>
+          <form method="post" action="{% url 'dashboard:card_draft' card.id %}">
+            {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <button class="menu-item" type="submit">Перевести в черновик</button>
+          </form>
+          <a class="menu-item danger" href="{% url 'dashboard:card_delete' card.id %}">Удалить карточку</a>
+        {% endif %}
+      </div>
+    </details>
+  </div>
+</div>

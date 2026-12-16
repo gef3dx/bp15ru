@@ -1,0 +1,176 @@
+{% if card.obj.card_type == 'home_hero_card' %}
+  <div class="trust-item trust-item--{{ card.obj.config.key|default:'years' }}" data-pv-card-type="{{ card.obj.card_type }}" data-pv-state="{% if not card.is_visible %}hidden {% endif %}{% if card.status == 'draft' %}draft{% endif %}">
+    <div class="trust-num"><span class="metric-value">{{ card.obj.value }}</span></div>
+    <div class="trust-label">{{ card.obj.label }}</div>
+  </div>
+{% elif card.obj.card_type == 'home_trust_card' %}
+  <article class="info-card" data-pv-card-type="{{ card.obj.card_type }}" data-pv-state="{% if not card.is_visible %}hidden {% endif %}{% if card.status == 'draft' %}draft{% endif %}">
+    <div class="num">{{ card.obj.value }}</div>
+    <h3>{{ card.obj.title }}</h3>
+    <p>{{ card.obj.text }}</p>
+  </article>
+{% elif card.obj.card_type == 'home_format_card' or card.obj.card_type == 'home_route_card' or card.obj.card_type == 'bureau_direction_card' %}
+  <a class="photo-card" href="{{ card.obj.link_url|default:'#' }}"{% if card.obj.link_url == '#' %} data-open-form=""{% endif %} data-pv-card-type="{{ card.obj.card_type }}" data-pv-state="{% if not card.is_visible %}hidden {% endif %}{% if card.status == 'draft' %}draft{% endif %}">
+    {% if card.image_url %}<img alt="{{ card.obj.image_alt|default:card.obj.title }}" loading="lazy" src="{{ card.image_url }}">{% endif %}
+    <div class="photo-card-content">
+      <div class="tag">{{ card.obj.label|default:card.obj.duration }}</div>
+      <h3>{{ card.obj.title }}</h3>
+    </div>
+    <span class="circle-arrow">→</span>
+  </a>
+{% elif card.obj.card_type == 'home_format_note_card' or card.obj.card_type == 'bureau_advantage_card' or card.obj.card_type == 'dmc_capability_card' %}
+  <article class="info-card" data-pv-card-type="{{ card.obj.card_type }}" data-pv-state="{% if not card.is_visible %}hidden {% endif %}{% if card.status == 'draft' %}draft{% endif %}">
+    <div class="icon-line">{{ card.obj.icon }}</div>
+    <h3>{{ card.obj.title }}</h3>
+    <p>{{ card.obj.text }}</p>
+  </article>
+{% elif card.obj.card_type == 'bureau_hero_badge_card' or card.obj.card_type == 'ossetia_hero_badge_card' or card.obj.card_type == 'dmc_hero_badge_card' or card.obj.card_type == 'programs_hero_badge_card' or card.obj.card_type == 'exclusive_hero_badge_card' or card.obj.card_type == 'contacts_hero_badge_card' %}
+  <span class="hero-pill" data-pv-card-type="{{ card.obj.card_type }}" data-pv-state="{% if not card.is_visible %}hidden {% endif %}{% if card.status == 'draft' %}draft{% endif %}">{{ card.obj.title|default:card.obj.value }}</span>
+{% elif card.obj.card_type == 'bureau_stat_card' %}
+  <div class="stat" data-pv-card-type="{{ card.obj.card_type }}" data-pv-state="{% if not card.is_visible %}hidden {% endif %}{% if card.status == 'draft' %}draft{% endif %}">
+    <strong>{{ card.obj.value }}</strong>
+    <span>{{ card.obj.label }}</span>
+  </div>
+{% elif card.obj.card_type == 'ossetia_attraction_card' or card.obj.card_type == 'ossetia_unique_card' %}
+  <article class="photo-card" data-pv-card-type="{{ card.obj.card_type }}" data-pv-state="{% if not card.is_visible %}hidden {% endif %}{% if card.status == 'draft' %}draft{% endif %}">
+    {% if card.image_url %}<img alt="{{ card.obj.image_alt|default:card.obj.title }}" loading="lazy" src="{{ card.image_url }}">{% endif %}
+    <div class="photo-card-content">
+      <div class="tag">{{ card.obj.label }}</div>
+      <h3>{{ card.obj.title }}</h3>
+    </div>
+  </article>
+{% elif card.obj.card_type == 'exclusive_project_card' %}
+  <article class="photo-card" style="min-height:480px" data-pv-card-type="{{ card.obj.card_type }}" data-pv-state="{% if not card.is_visible %}hidden {% endif %}{% if card.status == 'draft' %}draft{% endif %}">
+    {% if card.image_url %}<img alt="{{ card.obj.image_alt|default:card.obj.title }}" loading="lazy" src="{{ card.image_url }}">{% endif %}
+    <div class="photo-card-content">
+      <div class="tag">{{ card.obj.label }}</div>
+      <h3>{{ card.obj.title }}</h3>
+    </div>
+  </article>
+{% elif card.obj.card_type == 'ossetia_route_stop_card' %}
+  <div class="route-point{% if first %} active{% endif %}" role="button" tabindex="0"
+       aria-pressed="{% if first %}true{% else %}false{% endif %}"
+       data-image="{{ card.image_url }}" data-route="{{ card.obj.config.route|default:'' }}"
+       {% if card.obj.config.routes %}data-routes="{{ card.obj.config.routes }}"{% endif %}
+       data-title="{{ card.obj.title }}" data-pv-card-type="{{ card.obj.card_type }}"
+       data-pv-state="{% if not card.is_visible %}hidden {% endif %}{% if card.status == 'draft' %}draft{% endif %}">
+    <span>{{ card.obj.value }}</span>
+    <div>
+      <h3>{{ card.obj.title }}</h3>
+      <p class="small muted">{{ card.obj.text }}</p>
+    </div>
+  </div>
+{% elif card.obj.card_type == 'ossetia_hotel_card' %}
+  <article class="hotel-card" data-pv-card-type="{{ card.obj.card_type }}" data-pv-state="{% if not card.is_visible %}hidden {% endif %}{% if card.status == 'draft' %}draft{% endif %}">
+    {% if card.image_url %}<img alt="{{ card.obj.image_alt|default:card.obj.title }}" loading="lazy" src="{{ card.image_url }}">{% endif %}
+    <div class="hotel-card-body">
+      <h3>{{ card.obj.title }}</h3>
+      <div class="hotel-meta">
+        {% for tag in card.tags %}<span class="chip">{{ tag }}</span>{% endfor %}
+      </div>
+    </div>
+  </article>
+{% elif card.obj.card_type == 'ossetia_gastronomy_card' %}
+  <article class="info-card info-card--photo" data-pv-card-type="{{ card.obj.card_type }}" data-pv-state="{% if not card.is_visible %}hidden {% endif %}{% if card.status == 'draft' %}draft{% endif %}">
+    {% if card.image_url %}<img alt="{{ card.obj.image_alt|default:card.obj.title }}" loading="lazy" src="{{ card.image_url }}">{% endif %}
+    <h3>{{ card.obj.title }}</h3>
+    <p>{{ card.obj.text }}</p>
+  </article>
+{% elif card.obj.card_type == 'home_dmc_card' or card.obj.card_type == 'dmc_service_card' or card.obj.card_type == 'dmc_partnership_card' %}
+  <div class="{% if card.obj.card_type == 'home_dmc_card' %}{% else %}dark-mini{% endif %}" data-pv-card-type="{{ card.obj.card_type }}" data-pv-state="{% if not card.is_visible %}hidden {% endif %}{% if card.status == 'draft' %}draft{% endif %}">
+    <h3>{{ card.obj.title }}</h3>
+    <p class="{% if card.obj.card_type == 'home_dmc_card' %}small muted{% endif %}">{{ card.obj.text }}</p>
+  </div>
+{% elif card.obj.card_type == 'home_highlight_card' or card.obj.card_type == 'exclusive_format_card' %}
+  <a class="wide-photo" href="{{ card.obj.link_url|default:'#' }}"{% if card.obj.link_url == '#' %} data-open-form=""{% endif %} data-pv-card-type="{{ card.obj.card_type }}" data-pv-state="{% if not card.is_visible %}hidden {% endif %}{% if card.status == 'draft' %}draft{% endif %}">
+    {% if card.image_url %}<img alt="{{ card.obj.image_alt|default:card.obj.title }}" loading="lazy" src="{{ card.image_url }}">{% endif %}
+    <div class="content">
+      {% if card.obj.eyebrow %}<div class="eyebrow light">{{ card.obj.eyebrow }}</div>{% endif %}
+      <h3>{{ card.obj.title }}</h3>
+      <p>{{ card.obj.text }}</p>
+      {% if card.obj.link_label %}<span class="link-arrow">{{ card.obj.link_label }}</span>{% endif %}
+    </div>
+  </a>
+{% elif card.obj.card_type == 'dmc_event_card' %}
+  <div class="wide-photo" data-pv-card-type="{{ card.obj.card_type }}" data-pv-state="{% if not card.is_visible %}hidden {% endif %}{% if card.status == 'draft' %}draft{% endif %}">
+    {% if card.image_url %}<img alt="{{ card.obj.image_alt|default:card.obj.title }}" loading="lazy" src="{{ card.image_url }}">{% endif %}
+    <div class="content">
+      {% if card.obj.eyebrow %}<div class="eyebrow light">{{ card.obj.eyebrow }}</div>{% endif %}
+      <h3>{{ card.obj.title }}</h3>
+      <p>{{ card.obj.text }}</p>
+    </div>
+  </div>
+{% elif card.obj.card_type == 'home_team_card' %}
+  <div class="editorial-img" data-pv-card-type="{{ card.obj.card_type }}" data-pv-state="{% if not card.is_visible %}hidden {% endif %}{% if card.status == 'draft' %}draft{% endif %}">
+    {% if card.image_url %}<img alt="{{ card.obj.image_alt|default:card.obj.title }}" loading="lazy" src="{{ card.image_url }}">{% endif %}
+  </div>
+{% elif card.obj.card_type == 'program_format_card' %}
+  <article class="program-card{% if card.obj.category == 'специальные' %} program-card--feature{% endif %}" data-categories="{{ card.obj.config.categories|default:'' }}" data-pv-card-type="{{ card.obj.card_type }}" data-pv-state="{% if not card.is_visible %}hidden {% endif %}{% if card.status == 'draft' %}draft{% endif %}">
+    <div class="program-image">
+      {% if card.image_url %}<img alt="{{ card.obj.image_alt|default:card.obj.title }}" loading="lazy" src="{{ card.image_url }}">{% endif %}
+    </div>
+    <div class="body">
+      <div class="meta">{% if card.obj.duration %}{{ card.obj.duration }}{% if card.obj.category %} · {% endif %}{% endif %}{{ card.obj.category }}</div>
+      <h3>{{ card.obj.title }}</h3>
+      <p>{{ card.obj.text }}</p>
+      {% if card.obj.link_url %}<a class="link-arrow" href="{{ card.obj.link_url }}"{% if card.obj.link_url == '#' %} data-open-form=""{% endif %}>{{ card.obj.link_label|default:'Подробнее' }}</a>{% endif %}
+    </div>
+  </article>
+{% elif card.obj.card_type == 'program_example_card' %}
+  <article class="sample-program" id="pv-sample-{{ card.obj.order }}" data-pv-card-type="{{ card.obj.card_type }}" data-pv-state="{% if not card.is_visible %}hidden {% endif %}{% if card.status == 'draft' %}draft{% endif %}">
+    <div class="sample-image">
+      {% if card.image_url %}<img alt="{{ card.obj.image_alt|default:card.obj.title }}" loading="lazy" src="{{ card.image_url }}">{% endif %}
+    </div>
+    <div class="body">
+      <span class="day">{{ card.obj.eyebrow }}</span>
+      <h2 style="font-size:42px">{{ card.obj.title }}</h2>
+      <p>{{ card.obj.text }}</p>
+      <ul>
+        {% for bullet in card.bullets %}<li>{{ bullet }}</li>{% endfor %}
+      </ul>
+    </div>
+  </article>
+{% elif card.obj.card_type == 'exclusive_quote_card' %}
+  <p class="quote" data-pv-card-type="{{ card.obj.card_type }}" data-pv-state="{% if not card.is_visible %}hidden {% endif %}{% if card.status == 'draft' %}draft{% endif %}">{{ card.obj.text|default:card.obj.title }}</p>
+{% elif card.obj.card_type == 'contact_channel_card' %}
+  <div class="contact-line" data-pv-card-type="{{ card.obj.card_type }}" data-pv-state="{% if not card.is_visible %}hidden {% endif %}{% if card.status == 'draft' %}draft{% endif %}">
+    <div class="ico">{{ card.obj.icon }}</div>
+    <div>
+      <div class="small muted">{{ card.obj.label }}</div>
+      {% if card.obj.link_url %}
+        <a href="{{ card.obj.link_url }}">{{ card.obj.title }}</a>
+      {% else %}
+        <span>{{ card.obj.title }}</span>
+      {% endif %}
+    </div>
+  </div>
+{% elif card.obj.card_type == 'contact_office_card' %}
+  <a class="map-card" href="{{ card.obj.link_url|default:'#' }}" target="_blank" rel="noopener" data-pv-card-type="{{ card.obj.card_type }}" data-pv-state="{% if not card.is_visible %}hidden {% endif %}{% if card.status == 'draft' %}draft{% endif %}">
+    <span class="map-pin"></span>
+    <div class="map-caption">
+      <div class="eyebrow">{{ card.obj.eyebrow|default:card.obj.label }}</div>
+      <h3>{{ card.obj.title }}</h3>
+      <p class="small muted">{{ card.obj.note|default:card.obj.subtitle }}</p>
+    </div>
+  </a>
+{% elif card.obj.card_type == 'contact_step_card' %}
+  <div class="step" data-pv-card-type="{{ card.obj.card_type }}" data-pv-state="{% if not card.is_visible %}hidden {% endif %}{% if card.status == 'draft' %}draft{% endif %}">
+    <div class="n">{{ card.obj.value }}</div>
+    <h3>{{ card.obj.title }}</h3>
+    <p>{{ card.obj.text }}</p>
+  </div>
+{% elif card.obj.card_type == 'route_map_point_card' %}
+  <div class="atlas-item{% if first %} active{% endif %}" data-pv-card-type="{{ card.obj.card_type }}" data-pv-state="{% if not card.is_visible %}hidden {% endif %}{% if card.status == 'draft' %}draft{% endif %}">
+    <span class="atlas-number">{{ card.obj.value }}</span>
+    <b>{{ card.obj.title }}</b>
+    <span aria-hidden="true" class="atlas-arrow">↗</span>
+  </div>
+{% else %}
+  <article class="info-card" data-pv-card-type="{{ card.obj.card_type }}" data-pv-state="{% if not card.is_visible %}hidden {% endif %}{% if card.status == 'draft' %}draft{% endif %}">
+    {% if card.image_url %}<img alt="{{ card.obj.image_alt|default:card.obj.title }}" loading="lazy" src="{{ card.image_url }}">{% endif %}
+    {% if card.obj.icon %}<div class="icon-line">{{ card.obj.icon }}</div>{% endif %}
+    <h3>{{ card.obj.title }}</h3>
+    {% if card.obj.text %}<p>{{ card.obj.text }}</p>{% endif %}
+    {% if card.obj.subtitle %}<p class="small muted">{{ card.obj.subtitle }}</p>{% endif %}
+  </article>
+{% endif %}

@@ -1,0 +1,24 @@
+{% extends 'dashboard/base.html' %}
+{% block title %}Новая общая секция{% endblock %}
+{% block topbar_title %}Новая общая секция{% endblock %}
+{% block crumbs %}Общие секции → создание{% endblock %}
+{% block topbar_actions %}<a class="dash-btn" href="{% url 'dashboard:shared_sections' %}">К общим секциям</a>{% endblock %}
+{% block content %}
+  <div class="dash-message info" style="margin:0 0 16px">
+    Общая секция создаётся один раз, а затем привязывается к нужным страницам. Содержимое у всех страниц общее, а позиция, видимость и отдельные тексты для каждой страницы настраиваются внутри секции.
+  </div>
+  <div class="type-grid">
+    {% for item in types %}
+      <article class="type-card">
+        <h3>{{ item.label }}</h3>
+        <div class="model">{{ item.model_name }}</div>
+        <p>{{ item.description }}</p>
+        <div class="actions">
+          <a class="dash-btn small primary" href="{% url 'dashboard:shared_section_create' %}?type={{ item.code }}">Создать общую секцию</a>
+        </div>
+      </article>
+    {% empty %}
+      <div class="empty">Все общие секции уже созданы.</div>
+    {% endfor %}
+  </div>
+{% endblock %}
