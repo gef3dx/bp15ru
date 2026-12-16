@@ -37,16 +37,25 @@
     <div class="small muted">Показано: <b>{{ rows|length }}</b> из {{ total_count }}</div>
   </div>
 
+  {% if is_dashboard_admin %}
+  <form id="inquiry-bulk-form" method="post" action="{% url 'dashboard:inquiry_bulk_delete' %}" data-confirm="Удалить выбранные заявки? Это действие необратимо.">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+  {% endif %}
   <section class="dash-pane">
     <div class="dash-pane-head">
       <h2>Список заявок</h2>
-      <span class="dash-badge count">{{ rows|length }}</span>
+      <div class="dash-actions">
+        {% if is_dashboard_admin %}<button class="dash-btn small danger" type="submit" data-bulk-submit disabled>Удалить выбранные</button>{% endif %}
+        <span class="dash-badge count">{{ rows|length }}</span>
+      </div>
     </div>
     <div class="dash-pane-body" style="padding:0">
       <div class="table-scroll">
         <table class="dash-table inquiries-table">
           <thead>
             <tr>
+              {% if is_dashboard_admin %}<th class="check-col"><input type="checkbox" data-select-all aria-label="Выбрать все заявки"></th>{% endif %}
               <th>№</th>
               <th>Получена</th>
               <th>Клиент</th>
@@ -61,6 +70,7 @@
             {% for row in rows %}
               {% with inquiry=row.inquiry %}
                 <tr class="{% if inquiry.status == 'new' %}inquiry-new-row{% endif %}">
+                  {% if is_dashboard_admin %}<td class="check-col"><input type="checkbox" name="ids" value="{{ inquiry.id }}" aria-label="Выбрать заявку №{{ inquiry.pk }}"></td>{% endif %}
                   <td><a class="title-cell" href="{% url 'dashboard:inquiry_detail' inquiry.id %}">#{{ inquiry.pk }}</a></td>
                   <td class="subtle">{{ inquiry.created_at|date:"d.m.Y" }}<br>{{ inquiry.created_at|date:"H:i" }}</td>
                   <td>
@@ -87,13 +97,16 @@
                     {% else %}<span class="dash-badge inquiry-status spam">Спам</span>{% endif %}
                   </td>
                   <td>
-                    <a class="dash-btn small primary" href="{% url 'dashboard:inquiry_detail' inquiry.id %}">Открыть</a>
+                    <div class="dash-actions">
+                      <a class="dash-btn small primary" href="{% url 'dashboard:inquiry_detail' inquiry.id %}">Открыть</a>
+                      {% if is_dashboard_admin %}<a class="dash-btn small danger" href="{% url 'dashboard:inquiry_delete' inquiry.id %}?next={{ request.get_full_path|urlencode }}" title="Удалить заявку">Удалить</a>{% endif %}
+                    </div>
                   </td>
                 </tr>
               {% endwith %}
             {% empty %}
               <tr>
-                <td colspan="8">
+                <td colspan="{% if is_dashboard_admin %}9{% else %}8{% endif %}">
                   <div class="empty">
                     {% if query or selected_status or selected_form %}
                       По фильтру заявок не найдено. <a href="{% url 'dashboard:inquiry_list' %}">Сбросить фильтр</a>
@@ -109,4 +122,5 @@
       </div>
     </div>
   </section>
+  {% if is_dashboard_admin %}</form>{% endif %}
 {% endblock %}

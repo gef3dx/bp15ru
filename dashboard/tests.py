@@ -1554,3 +1554,53 @@ class InquiryDashboardTests(TestCase):
         response = self.client.get("/dashboard/inquiries/")
         self.assertEqual(response.status_code, 302)
         self.assertTrue(response["Location"].startswith("/login/"))
+
+    def test_admin_bulk_delete_inquiries_with_selection_and_guards(self):
+        first = self.submit_site_request(name="Первый Клиент", email="first@example.com")
+        second = self.submit_site_request(name="Второй Клиент", email="second@example.com")
+        third = self.submit_site_request(name="Третий Клиент", email="third@example.com")
+
+        self.client.force_login(self.admin)
+        html = self.client.get("/dashboard/inquiries/").content.decode("utf-8")
+        self.assertIn('data-select-all', html)
+        self.assertIn('name="ids"', html)
+        self.assertIn(f'value="{first.id}"', html)
+        self.assertIn("/dashboard/inquiries/bulk-delete/", html)
+        self.assertIn(f"/dashboard/inquiries/{first.id}/delete/", html)
+
+        # Empty selection is rejected without deleting anything.
+        response = self.client.post("/dashboard/inquiries/bulk-delete/", {})
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.Inquiry.objects.count(), 3)
+
+        # Admin deletes two selected inquiries in one request.
+        response = self.client.post("/dashboard/inquiries/bulk-delete/", {
+            "ids": [first.id, second.id],
+            "next": "/dashboard/inquiries/?status=new",
+        })
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, "/dashboard/inquiries/?status=new")
+        self.assertFalse(self.Inquiry.objects.filter(pk=first.pk).exists())
+        self.assertFalse(self.Inquiry.objects.filter(pk=second.pk).exists())
+        self.assertTrue(self.Inquiry.objects.filter(pk=third.pk).exists())
+
+        # Editor and viewer cannot delete in bulk, and GET is not allowed.
+        self.client.force_login(self.editor)
+        self.assertEqual(self.client.post("/dashboard/inquiries/bulk-delete/", {
+            "ids": [third.id],
+        }).status_code, 403)
+        self.assertTrue(self.Inquiry.objects.filter(pk=third.pk).exists())
+        self.client.force_login(self.viewer)
+        self.assertEqual(self.client.post("/dashboard/inquiries/bulk-delete/", {
+            "ids": [third.id],
+        }).status_code, 403)
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.get("/dashboard/inquiries/bulk-delete/").status_code, 405)
+
+        # Single deletion from the list opens confirmation and deletes after POST.
+        response = self.client.get(f"/dashboard/inquiries/{third.id}/delete/")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("Удалить заявку", response.content.decode("utf-8"))
+        response = self.client.post(f"/dashboard/inquiries/{third.id}/delete/")
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(self.Inquiry.objects.filter(pk=third.pk).exists())

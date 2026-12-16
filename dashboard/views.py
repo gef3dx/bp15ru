@@ -1152,10 +1152,36 @@ def inquiry_delete(request, inquiry_id):
         name = inquiry.name
         inquiry.delete()
         messages.success(request, f"Заявка «{name}» удалена.")
-        return redirect("dashboard:inquiry_list")
+        return redirect(_safe_next(request, reverse("dashboard:inquiry_list")))
     return render(request, "dashboard/confirm_delete.html", _ctx(
         request, nav="inquiries", object=inquiry,
         title=f"Удалить заявку №{inquiry.pk} — {inquiry.name}?",
         warning="Заявка будет удалена без возможности восстановления.",
         cancel_url=reverse("dashboard:inquiry_detail", args=[inquiry.pk]),
     ))
+
+
+@require_POST
+@dashboard_required
+def inquiry_bulk_delete(request):
+    from website.models import Inquiry
+
+    if role_for_user(request.user) != ROLE_ADMIN:
+        raise PermissionDenied("Удалять заявки может только администратор.")
+    raw_ids = request.POST.getlist("ids")
+    try:
+        ids = [int(value) for value in raw_ids]
+    except (TypeError, ValueError):
+        messages.error(request, "Некорректный список выбранных заявок.")
+        return redirect(_safe_next(request, reverse("dashboard:inquiry_list")))
+    if not ids:
+        messages.error(request, "Выберите хотя бы одну заявку для удаления.")
+        return redirect(_safe_next(request, reverse("dashboard:inquiry_list")))
+    queryset = Inquiry.objects.filter(pk__in=ids)
+    count = queryset.count()
+    if count:
+        queryset.delete()
+        messages.success(request, f"Удалено заявок: {count}.")
+    else:
+        messages.warning(request, "Выбранные заявки не найдены — возможно, они уже удалены.")
+    return redirect(_safe_next(request, reverse("dashboard:inquiry_list")))

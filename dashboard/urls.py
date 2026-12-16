@@ -33,6 +33,7 @@ urlpatterns = [
     path("cards/<int:card_id>/preview/", views.card_preview, name="card_preview"),
 
     path("inquiries/", views.inquiry_list, name="inquiry_list"),
+    path("inquiries/bulk-delete/", views.inquiry_bulk_delete, name="inquiry_bulk_delete"),
     path("inquiries/<int:inquiry_id>/", views.inquiry_detail, name="inquiry_detail"),
     path("inquiries/<int:inquiry_id>/delete/", views.inquiry_delete, name="inquiry_delete"),
 

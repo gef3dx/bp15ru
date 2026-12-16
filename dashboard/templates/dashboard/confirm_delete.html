@@ -12,6 +12,7 @@
       {% if object %}<p class="small muted">Объект: {{ object }}</p>{% endif %}
       <form class="form-actions" method="post">
         {% csrf_token %}
+        {% if request.GET.next %}<input type="hidden" name="next" value="{{ request.GET.next }}">{% endif %}
         <button class="dash-btn danger" type="submit">Да, удалить</button>
         <a class="dash-btn" href="{{ cancel_url }}">Отмена</a>
       </form>
