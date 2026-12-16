@@ -84,6 +84,14 @@ def can_delete_object(user, obj):
     return isinstance(obj, (Card, PageSection))
 
 
+def _new_inquiries_count():
+    try:
+        from website.models import Inquiry
+        return Inquiry.objects.filter(status=Inquiry.Status.NEW).count()
+    except Exception:
+        return 0
+
+
 def dashboard_context(request):
     role = role_for_user(request.user)
     return {
@@ -93,6 +101,7 @@ def dashboard_context(request):
         "can_publish": role in {ROLE_ADMIN, ROLE_EDITOR},
         "is_dashboard_admin": role == ROLE_ADMIN,
         "dashboard_groups": ROLE_GROUPS,
+        "inquiries_new_count": _new_inquiries_count() if role in {ROLE_ADMIN, ROLE_EDITOR} else 0,
     }
 
 

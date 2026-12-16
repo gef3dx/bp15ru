@@ -32,6 +32,10 @@ urlpatterns = [
     path("cards/<int:card_id>/draft/", views.card_draft, name="card_draft"),
     path("cards/<int:card_id>/preview/", views.card_preview, name="card_preview"),
 
+    path("inquiries/", views.inquiry_list, name="inquiry_list"),
+    path("inquiries/<int:inquiry_id>/", views.inquiry_detail, name="inquiry_detail"),
+    path("inquiries/<int:inquiry_id>/delete/", views.inquiry_delete, name="inquiry_delete"),
+
     path("shared-sections/", views.shared_sections, name="shared_sections"),
     path("shared-sections/new/", views.shared_section_create, name="shared_section_create"),
     path("shared-sections/<int:section_id>/", views.shared_section_detail, name="shared_section_detail"),

@@ -35,6 +35,7 @@ from .permissions import (
     role_for_user,
 )
 from .services import attach_section
+from website.models import Inquiry
 
 TEXT = forms.TextInput(attrs={"class": "dash-input"})
 TEXTAREA = forms.Textarea(attrs={"class": "dash-input dash-textarea", "rows": 4})
@@ -731,3 +732,23 @@ class DashboardUserEditForm(forms.ModelForm):
             user.save()
             _assign_role(user, self.cleaned_data["role"])
         return user
+
+
+class InquiryUpdateForm(forms.ModelForm):
+    class Meta:
+        model = Inquiry
+        fields = ["status", "notes"]
+        widgets = {
+            "status": SELECT,
+            "notes": forms.Textarea(attrs={
+                "class": "dash-input dash-textarea", "rows": 7,
+                "placeholder": "Заметки для команды: договорённости, даты, ответственный…",
+            }),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["status"].label = "Статус заявки"
+        self.fields["status"].help_text = "Новая → В работе → Завершена. Спам скрывает заявку из рабочего списка."
+        self.fields["notes"].label = "Внутренние заметки"
+        self.fields["notes"].help_text = "Видны только сотрудникам в Dashboard и не отправляются клиенту."

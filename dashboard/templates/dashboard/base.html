@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Контент-панель{% endblock %} — БЮРО путешествий</title>
-  <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=20261216-6">
+  <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=20261216-7">
   {% block head %}{% endblock %}
 </head>
 <body class="dash">
@@ -22,6 +22,12 @@
         <a href="{% url 'dashboard:media_library' %}" class="{% if nav == 'media' %}active{% endif %}">
           <span class="dash-nav-icon">▧</span> Медиатека
         </a>
+        {% if can_edit %}
+          <a href="{% url 'dashboard:inquiry_list' %}" class="{% if nav == 'inquiries' %}active{% endif %}">
+            <span class="dash-nav-icon">✉</span> Заявки
+            {% if inquiries_new_count %}<span class="dash-nav-count">{{ inquiries_new_count }}</span>{% endif %}
+          </a>
+        {% endif %}
         {% if is_dashboard_admin %}
           <a href="{% url 'dashboard:user_list' %}" class="{% if nav == 'users' %}active{% endif %}">
             <span class="dash-nav-icon">◉</span> Пользователи

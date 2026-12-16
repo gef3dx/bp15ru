@@ -36,6 +36,7 @@ from .forms import (
     DashboardSetPasswordForm,
     DashboardUserCreateForm,
     DashboardUserEditForm,
+    InquiryUpdateForm,
     MediaAssetForm,
     PageForm,
     PageSearchForm,
@@ -1072,4 +1073,89 @@ def account_password(request):
         return redirect("dashboard:overview")
     return render(request, "dashboard/account_password.html", _ctx(
         request, nav="account", form=form,
+    ))
+
+
+# ---------------------------------------------------------------------------
+# Inquiries (site requests)
+# ---------------------------------------------------------------------------
+
+INQUIRY_FORM_LABELS = {
+    "trip-request": "Форма «Подобрать программу»",
+    "contact-request": "Форма на странице контактов",
+}
+
+
+@editor_required
+def inquiry_list(request):
+    from website.models import Inquiry
+
+    query = request.GET.get("q", "").strip()
+    selected_status = request.GET.get("status", "").strip()
+    selected_form = request.GET.get("form_name", "").strip()
+    inquiries = Inquiry.objects.all().order_by("-created_at")
+    if query:
+        inquiries = inquiries.filter(
+            Q(name__icontains=query)
+            | Q(phone__icontains=query)
+            | Q(email__icontains=query)
+            | Q(comment__icontains=query)
+            | Q(program__icontains=query)
+            | Q(format__icontains=query)
+        )
+    if selected_status in dict(Inquiry.Status.choices):
+        inquiries = inquiries.filter(status=selected_status)
+    if selected_form in INQUIRY_FORM_LABELS:
+        inquiries = inquiries.filter(form_name=selected_form)
+
+    status_counts = {key: 0 for key, _ in Inquiry.Status.choices}
+    for row in Inquiry.objects.values("status").annotate(count=Count("id")):
+        if row["status"] in status_counts:
+            status_counts[row["status"]] = row["count"]
+    rows = [
+        {"inquiry": inquiry, "form_label": INQUIRY_FORM_LABELS.get(inquiry.form_name, inquiry.form_name)}
+        for inquiry in inquiries
+    ]
+    return render(request, "dashboard/inquiries_list.html", _ctx(
+        request, nav="inquiries", rows=rows, query=query,
+        selected_status=selected_status, selected_form=selected_form,
+        status_counts=status_counts, status_choices=Inquiry.Status.choices,
+        form_choices=INQUIRY_FORM_LABELS.items(),
+        total_count=sum(status_counts.values()),
+    ))
+
+
+@editor_required
+def inquiry_detail(request, inquiry_id):
+    from website.models import Inquiry
+
+    inquiry = get_object_or_404(Inquiry, pk=inquiry_id)
+    form = InquiryUpdateForm(request.POST or None, instance=inquiry)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Заявка обновлена.")
+        return redirect("dashboard:inquiry_detail", inquiry_id=inquiry.pk)
+    return render(request, "dashboard/inquiry_detail.html", _ctx(
+        request, nav="inquiries", inquiry=inquiry, form=form,
+        form_label=INQUIRY_FORM_LABELS.get(inquiry.form_name, inquiry.form_name),
+    ))
+
+
+@dashboard_required
+def inquiry_delete(request, inquiry_id):
+    from website.models import Inquiry
+
+    if role_for_user(request.user) != ROLE_ADMIN:
+        raise PermissionDenied("Удалять заявки может только администратор.")
+    inquiry = get_object_or_404(Inquiry, pk=inquiry_id)
+    if request.method == "POST":
+        name = inquiry.name
+        inquiry.delete()
+        messages.success(request, f"Заявка «{name}» удалена.")
+        return redirect("dashboard:inquiry_list")
+    return render(request, "dashboard/confirm_delete.html", _ctx(
+        request, nav="inquiries", object=inquiry,
+        title=f"Удалить заявку №{inquiry.pk} — {inquiry.name}?",
+        warning="Заявка будет удалена без возможности восстановления.",
+        cancel_url=reverse("dashboard:inquiry_detail", args=[inquiry.pk]),
     ))

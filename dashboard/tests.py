@@ -7,10 +7,11 @@ import json
 import os
 import re
 import tempfile
+import uuid
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
-from django.core import mail
+from django.core import mail, signing
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
@@ -1434,3 +1435,122 @@ class AuthAndUserManagementTests(TestCase):
             self.assertIn(needle, html)
             self.assertIn("Контент-панель", html)
             self.assertIn("dashboard.css", html)
+
+
+# ---------------------------------------------------------------------------
+# Site inquiries in the dashboard
+# ---------------------------------------------------------------------------
+
+class InquiryDashboardTests(TestCase):
+    def setUp(self):
+        from website.models import Inquiry
+        from website.constants import TOKEN_SALT
+
+        self.Inquiry = Inquiry
+        self.token_salt = TOKEN_SALT
+        self.admin = make_user("inq_admin", "admin")
+        self.editor = make_user("inq_editor", "editor")
+        self.viewer = make_user("inq_viewer", "viewer")
+        self.client = Client()
+
+    def submit_site_request(self, **overrides):
+        payload = {
+            "form-name": "trip-request",
+            "source-page": "/",
+            "submission-token": signing.dumps(str(uuid.uuid4()), salt=self.token_salt),
+            "bot-field": "",
+            "name": "Иван Тестов",
+            "phone": "+7 (900) 123-45-67",
+            "email": "ivan@example.com",
+            "format": "Индивидуальная поездка",
+            "dates": "12–15 сентября",
+            "guests": "3",
+            "comment": "Хотим в горы и к башням.",
+            "program": "",
+            "consent": "yes",
+        }
+        payload.update(overrides)
+        response = self.client.post(
+            "/inquiries/submit/", payload, HTTP_ACCEPT="application/json",
+        )
+        self.assertEqual(response.status_code, 201, response.content)
+        return self.Inquiry.objects.order_by("-pk").first()
+
+    def test_request_from_site_is_visible_in_dashboard_for_admin_and_editor(self):
+        inquiry = self.submit_site_request()
+        self.client.force_login(self.admin)
+        response = self.client.get("/dashboard/inquiries/")
+        self.assertEqual(response.status_code, 200)
+        html = response.content.decode("utf-8")
+        self.assertIn("Заявки с сайта", html)
+        self.assertIn("Иван Тестов", html)
+        self.assertIn("+7 (900) 123-45-67", html)
+        self.assertIn("ivan@example.com", html)
+        self.assertIn("Индивидуальная поездка", html)
+        self.assertIn("Новая", html)
+        self.assertIn("dash-nav-count", html)
+
+        detail = self.client.get(f"/dashboard/inquiries/{inquiry.id}/")
+        self.assertEqual(detail.status_code, 200)
+        detail_html = detail.content.decode("utf-8")
+        self.assertIn("Хотим в горы и к башням.", detail_html)
+        self.assertIn("12–15 сентября", detail_html)
+        self.assertIn("Согласие на обработку персональных данных", detail_html)
+        self.assertIn("Подтверждено", detail_html)
+
+        self.client.force_login(self.editor)
+        self.assertEqual(self.client.get("/dashboard/inquiries/").status_code, 200)
+        self.assertEqual(self.client.get(f"/dashboard/inquiries/{inquiry.id}/").status_code, 200)
+
+    def test_inquiry_status_notes_and_delete_permissions(self):
+        inquiry = self.submit_site_request()
+        self.client.force_login(self.admin)
+        response = self.client.post(f"/dashboard/inquiries/{inquiry.id}/", {
+            "status": "in_progress",
+            "notes": "Позвонили, ждём подтверждения дат.",
+        })
+        self.assertEqual(response.status_code, 302)
+        inquiry.refresh_from_db()
+        self.assertEqual(inquiry.status, "in_progress")
+        self.assertEqual(inquiry.notes, "Позвонили, ждём подтверждения дат.")
+
+        # Filtering by status, form and search query.
+        self.assertEqual(self.client.get("/dashboard/inquiries/?status=in_progress").status_code, 200)
+        self.assertContains(self.client.get("/dashboard/inquiries/?status=in_progress"), "Иван Тестов")
+        self.assertNotContains(self.client.get("/dashboard/inquiries/?status=closed"), "Иван Тестов")
+        self.assertContains(self.client.get("/dashboard/inquiries/?q=башням"), "Иван Тестов")
+        self.assertContains(self.client.get("/dashboard/inquiries/?form_name=contact-request"), "По фильтру заявок не найдено")
+
+        # Viewer cannot access inquiries; editor cannot delete; admin can.
+        self.client.force_login(self.viewer)
+        self.assertEqual(self.client.get("/dashboard/inquiries/").status_code, 403)
+        self.assertEqual(self.client.get(f"/dashboard/inquiries/{inquiry.id}/").status_code, 403)
+        self.client.force_login(self.editor)
+        self.assertEqual(self.client.post(f"/dashboard/inquiries/{inquiry.id}/delete/").status_code, 403)
+        self.assertTrue(self.Inquiry.objects.filter(pk=inquiry.pk).exists())
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.get(f"/dashboard/inquiries/{inquiry.id}/delete/").status_code, 200)
+        self.assertEqual(self.client.post(f"/dashboard/inquiries/{inquiry.id}/delete/").status_code, 302)
+        self.assertFalse(self.Inquiry.objects.filter(pk=inquiry.pk).exists())
+
+    def test_contact_form_request_also_appears_in_dashboard(self):
+        inquiry = self.submit_site_request(**{
+            "form-name": "contact-request",
+            "source-page": "/contacts/",
+            "format": "Частная поездка",
+            "name": "Анна Контакт",
+            "phone": "+7 (900) 555-44-33",
+            "email": "anna@example.com",
+        })
+        self.client.force_login(self.admin)
+        html = self.client.get("/dashboard/inquiries/").content.decode("utf-8")
+        self.assertIn("Анна Контакт", html)
+        self.assertIn("Форма на странице контактов", html)
+        self.assertIn("/dashboard/inquiries/", html)
+        detail = self.client.get(f"/dashboard/inquiries/{inquiry.id}/").content.decode("utf-8")
+        self.assertIn("Форма на странице контактов", detail)
+
+    def test_anonymous_cannot_view_inquiries(self):
+        response = self.client.get("/dashboard/inquiries/")
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(response["Location"].startswith("/login/"))

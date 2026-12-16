@@ -1,0 +1,105 @@
+{% extends 'dashboard/base.html' %}
+{% block title %}Заявка №{{ inquiry.pk }}{% endblock %}
+{% block topbar_title %}Заявка №{{ inquiry.pk }} — {{ inquiry.name }}{% endblock %}
+{% block crumbs %}<a href="{% url 'dashboard:inquiry_list' %}">Заявки</a> → №{{ inquiry.pk }}{% endblock %}
+{% block topbar_actions %}
+  <a class="dash-btn" href="{% url 'dashboard:inquiry_list' %}">← Все заявки</a>
+  {% if is_dashboard_admin %}<a class="dash-btn danger" href="{% url 'dashboard:inquiry_delete' inquiry.id %}">Удалить</a>{% endif %}
+{% endblock %}
+{% block content %}
+  <div class="inquiry-layout">
+    <div class="inquiry-main">
+      <section class="dash-pane">
+        <div class="dash-pane-head">
+          <div>
+            <h2>Данные заявки</h2>
+            <div class="small muted">Получена {{ inquiry.created_at|date:"d.m.Y в H:i" }}</div>
+          </div>
+          {% if inquiry.status == 'new' %}<span class="dash-badge inquiry-status new">Новая</span>
+          {% elif inquiry.status == 'in_progress' %}<span class="dash-badge inquiry-status progress">В работе</span>
+          {% elif inquiry.status == 'closed' %}<span class="dash-badge inquiry-status closed">Завершена</span>
+          {% else %}<span class="dash-badge inquiry-status spam">Спам</span>{% endif %}
+        </div>
+        <div class="dash-pane-body">
+          <div class="inquiry-contact-grid">
+            <div class="inquiry-contact-card">
+              <span>Клиент</span>
+              <strong>{{ inquiry.name }}</strong>
+            </div>
+            <div class="inquiry-contact-card">
+              <span>Телефон</span>
+              <strong><a href="tel:{{ inquiry.phone }}">{{ inquiry.phone }}</a></strong>
+            </div>
+            <div class="inquiry-contact-card">
+              <span>E-mail</span>
+              <strong>{% if inquiry.email %}<a href="mailto:{{ inquiry.email }}">{{ inquiry.email }}</a>{% else %}не указан{% endif %}</strong>
+            </div>
+          </div>
+
+          <dl class="detail-list">
+            <div><dt>Формат поездки</dt><dd>{{ inquiry.format|default:"—" }}</dd></div>
+            <div><dt>Даты</dt><dd>{{ inquiry.dates|default:"—" }}</dd></div>
+            <div><dt>Количество человек</dt><dd>{{ inquiry.guests|default_if_none:"—" }}</dd></div>
+            <div><dt>Программа / контекст</dt><dd>{{ inquiry.program|default:"—" }}</dd></div>
+            <div><dt>Страница отправки</dt><dd>{{ inquiry.source_page }}</dd></div>
+            <div><dt>Форма</dt><dd>{{ form_label }}</dd></div>
+          </dl>
+
+          <div class="comment-block">
+            <h3>Комментарий клиента</h3>
+            <p>{{ inquiry.comment|default:"—"|linebreaksbr }}</p>
+          </div>
+
+          <div class="consent-line">
+            <b>Согласие на обработку персональных данных:</b> {{ inquiry.consent_text }}
+            {% if inquiry.consent %}<span class="dash-badge published">Подтверждено</span>{% else %}<span class="dash-badge hidden">Не подтверждено</span>{% endif %}
+          </div>
+        </div>
+      </section>
+
+      <section class="dash-pane">
+        <div class="dash-pane-head"><h2>Техническая информация</h2></div>
+        <div class="dash-pane-body">
+          <dl class="detail-list">
+            <div><dt>Номер заявки</dt><dd>№{{ inquiry.pk }}</dd></div>
+            <div><dt>Уведомление на почту</dt><dd>{{ inquiry.get_email_status_display }}</dd></div>
+            <div><dt>Время отправки уведомления</dt><dd>{% if inquiry.email_sent_at %}{{ inquiry.email_sent_at|date:"d.m.Y H:i" }}{% else %}—{% endif %}</dd></div>
+          </dl>
+        </div>
+      </section>
+    </div>
+
+    <aside class="inquiry-side">
+      <section class="dash-pane">
+        <div class="dash-pane-head">
+          <div>
+            <h2>Обработка заявки</h2>
+            <div class="small muted">Статус и заметки для команды</div>
+          </div>
+        </div>
+        <div class="dash-pane-body">
+          <form class="dash-form" method="post" novalidate>
+            {% csrf_token %}
+            {% if form.non_field_errors %}<div class="dash-message error" style="margin:0">{{ form.non_field_errors }}</div>{% endif %}
+            {% include 'dashboard/partials/field.html' with field=form.status %}
+            {% include 'dashboard/partials/field.html' with field=form.notes %}
+            <div class="form-actions">
+              <button class="dash-btn primary" type="submit">Сохранить заявку</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <section class="dash-pane">
+        <div class="dash-pane-head"><h2>Быстрые действия</h2></div>
+        <div class="dash-pane-body">
+          <div class="dash-actions">
+            <a class="dash-btn" href="tel:{{ inquiry.phone }}">Позвонить</a>
+            {% if inquiry.email %}<a class="dash-btn" href="mailto:{{ inquiry.email }}">Написать на e-mail</a>{% endif %}
+            <a class="dash-btn" href="{% url 'dashboard:inquiry_list' %}">К списку заявок</a>
+          </div>
+        </div>
+      </section>
+    </aside>
+  </div>
+{% endblock %}

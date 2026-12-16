@@ -1,0 +1,112 @@
+{% extends 'dashboard/base.html' %}
+{% block title %}Заявки с сайта{% endblock %}
+{% block topbar_title %}Заявки с сайта{% endblock %}
+{% block crumbs %}Заявки клиентов → список{% endblock %}
+{% block content %}
+  <div class="dash-stats">
+    <div class="dash-stat"><div class="value">{{ total_count }}</div><div class="label">Всего заявок</div></div>
+    <div class="dash-stat"><div class="value">{{ status_counts.new }}</div><div class="label">Новые</div></div>
+    <div class="dash-stat"><div class="value">{{ status_counts.in_progress }}</div><div class="label">В работе</div></div>
+    <div class="dash-stat"><div class="value">{{ status_counts.closed }}</div><div class="label">Завершены</div></div>
+    <div class="dash-stat"><div class="value">{{ status_counts.spam }}</div><div class="label">Спам</div></div>
+  </div>
+
+  <div class="dash-message info" style="margin:0 0 16px">
+    Сюда автоматически попадают все заявки, отправленные через формы на сайте: из модального окна «Подобрать программу» и со страницы «Контакты».
+    Новые заявки отмечены синим, а их количество показывается в боковом меню.
+  </div>
+
+  <div class="page-toolbar">
+    <form class="page-filter" method="get" action="{% url 'dashboard:inquiry_list' %}">
+      <input class="dash-input" type="search" name="q" value="{{ query }}" placeholder="Поиск по имени, телефону, e-mail, комментарию…" aria-label="Поиск заявок">
+      <select class="dash-input" name="status" aria-label="Статус заявки">
+        <option value="">Все статусы</option>
+        {% for value, label in status_choices %}
+          <option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      <select class="dash-input" name="form_name" aria-label="Форма">
+        <option value="">Все формы</option>
+        {% for value, label in form_choices %}
+          <option value="{{ value }}" {% if selected_form == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      <button class="dash-btn" type="submit">Найти</button>
+      {% if query or selected_status or selected_form %}<a class="dash-btn ghost" href="{% url 'dashboard:inquiry_list' %}">Сбросить</a>{% endif %}
+    </form>
+    <div class="small muted">Показано: <b>{{ rows|length }}</b> из {{ total_count }}</div>
+  </div>
+
+  <section class="dash-pane">
+    <div class="dash-pane-head">
+      <h2>Список заявок</h2>
+      <span class="dash-badge count">{{ rows|length }}</span>
+    </div>
+    <div class="dash-pane-body" style="padding:0">
+      <div class="table-scroll">
+        <table class="dash-table inquiries-table">
+          <thead>
+            <tr>
+              <th>№</th>
+              <th>Получена</th>
+              <th>Клиент</th>
+              <th>Контакты</th>
+              <th>Поездка</th>
+              <th>Источник</th>
+              <th>Статус</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in rows %}
+              {% with inquiry=row.inquiry %}
+                <tr class="{% if inquiry.status == 'new' %}inquiry-new-row{% endif %}">
+                  <td><a class="title-cell" href="{% url 'dashboard:inquiry_detail' inquiry.id %}">#{{ inquiry.pk }}</a></td>
+                  <td class="subtle">{{ inquiry.created_at|date:"d.m.Y" }}<br>{{ inquiry.created_at|date:"H:i" }}</td>
+                  <td>
+                    <a class="title-cell" href="{% url 'dashboard:inquiry_detail' inquiry.id %}">{{ inquiry.name }}</a>
+                    <div class="subtle">{{ inquiry.format|default:"Формат не указан" }}</div>
+                  </td>
+                  <td>
+                    <a href="tel:{{ inquiry.phone }}">{{ inquiry.phone }}</a>
+                    {% if inquiry.email %}<div class="subtle"><a href="mailto:{{ inquiry.email }}">{{ inquiry.email }}</a></div>{% endif %}
+                  </td>
+                  <td class="subtle">
+                    {% if inquiry.dates %}Даты: {{ inquiry.dates }}<br>{% endif %}
+                    {% if inquiry.guests %}Человек: {{ inquiry.guests }}{% endif %}
+                    {% if not inquiry.dates and not inquiry.guests %}—{% endif %}
+                  </td>
+                  <td>
+                    <span class="dash-badge count">{{ row.form_label }}</span>
+                    <div class="subtle">{{ inquiry.source_page }}</div>
+                  </td>
+                  <td>
+                    {% if inquiry.status == 'new' %}<span class="dash-badge inquiry-status new">Новая</span>
+                    {% elif inquiry.status == 'in_progress' %}<span class="dash-badge inquiry-status progress">В работе</span>
+                    {% elif inquiry.status == 'closed' %}<span class="dash-badge inquiry-status closed">Завершена</span>
+                    {% else %}<span class="dash-badge inquiry-status spam">Спам</span>{% endif %}
+                  </td>
+                  <td>
+                    <a class="dash-btn small primary" href="{% url 'dashboard:inquiry_detail' inquiry.id %}">Открыть</a>
+                  </td>
+                </tr>
+              {% endwith %}
+            {% empty %}
+              <tr>
+                <td colspan="8">
+                  <div class="empty">
+                    {% if query or selected_status or selected_form %}
+                      По фильтру заявок не найдено. <a href="{% url 'dashboard:inquiry_list' %}">Сбросить фильтр</a>
+                    {% else %}
+                      Заявок пока нет. Они появятся здесь сразу после отправки формы на сайте.
+                    {% endif %}
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+{% endblock %}
