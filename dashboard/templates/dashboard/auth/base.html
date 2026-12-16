@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Вход в Dashboard{% endblock %} — БЮРО путешествий</title>
-  <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=20261216-7">
+  <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=20261216-9">
   <style>
     /* Self-contained critical styles for the login/reset pages. */
     :root{--dash-bg:#f4f1ea;--dash-panel:#fffdf8;--dash-ink:#16222b;--dash-muted:#6d7880;--dash-line:#ddd8cc;--dash-blue:#1b638a;--dash-blue-soft:#e6f3f8;--dash-green:#1f4d3a;--dash-green-soft:#e8efe9;--dash-red:#a63d2f;--dash-red-soft:#f8e6e2}
@@ -17,7 +17,7 @@
     .auth-brand-side{position:relative;overflow:hidden;padding:48px 42px;display:flex;flex-direction:column;justify-content:space-between;gap:32px;color:#fff;background:linear-gradient(155deg,#16222b 0%,#1e3642 58%,#1f4d3a 100%)}
     .auth-brand-side:after{content:'';position:absolute;width:340px;height:340px;right:-160px;bottom:-140px;border-radius:50%;border:1px solid rgba(255,255,255,.12);box-shadow:0 0 0 50px rgba(255,255,255,.03);pointer-events:none}
     .auth-logo{display:inline-flex;align-items:center;gap:10px;font-size:22px;font-weight:600;letter-spacing:.05em;color:#fff}
-    .auth-logo span{font-size:10px;letter-spacing:.18em;opacity:.6;border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:4px 7px}
+    .auth-logo img{width:24px;height:34px;object-fit:contain;flex:none}
     .auth-brand-copy{position:relative;z-index:1}
     .auth-brand-copy .eyebrow-label{color:rgba(255,255,255,.62);font-size:10px;text-transform:uppercase;letter-spacing:.12em;font-weight:600}
     .auth-brand-copy h1{margin:12px 0 14px;max-width:370px;font-size:36px;line-height:1.08;font-weight:400;letter-spacing:-.035em}
@@ -69,7 +69,7 @@
 <body class="auth-body">
   <div class="auth-shell">
     <aside class="auth-brand-side">
-      <a class="auth-logo" href="/">БЮРО <span>CMS</span></a>
+      <a class="auth-logo" href="/"><img src="{% static 'images/mark.png' %}" alt="">БЮРО</a>
       <div class="auth-brand-copy">
         <div class="eyebrow-label">Контент-панель</div>
         <h1>Управление сайтом bp15.ru</h1>

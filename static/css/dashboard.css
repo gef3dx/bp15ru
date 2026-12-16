@@ -53,8 +53,9 @@ img { max-width: 100%; display: block; }
   height: 100vh;
   overflow: auto;
 }
-.dash-brand { display: flex; align-items: center; gap: 10px; font-weight: 600; letter-spacing: .04em; font-size: 17px; }
-.dash-brand span { font-size: 10px; letter-spacing: .18em; opacity: .55; border: 1px solid rgba(255,255,255,.25); border-radius: 999px; padding: 4px 7px; }
+.dash-brand { display: flex; align-items: center; gap: 10px; font-weight: 600; letter-spacing: .04em; font-size: 19px; }
+.dash-brand-logo { width: 24px; height: 34px; object-fit: contain; flex: none; }
+.dash-brand-text { color: #fff; }
 .dash-nav { display: grid; gap: 4px; }
 .dash-nav a { display: flex; align-items: center; gap: 10px; padding: 11px 12px; border-radius: 10px; color: rgba(255,255,255,.72); font-size: 13px; }
 .dash-nav a:hover { background: rgba(255,255,255,.07); color: #fff; }

@@ -4,14 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Контент-панель{% endblock %} — БЮРО путешествий</title>
-  <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=20261216-8">
+  <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=20261216-9">
   {% block head %}{% endblock %}
 </head>
 <body class="dash">
   <form id="csrf-holder" style="display:none">{% csrf_token %}</form>
   <div class="dash-shell">
     <aside class="dash-sidebar">
-      <a class="dash-brand" href="{% url 'dashboard:page_list' %}">БЮРО <span>CMS</span></a>
+      <a class="dash-brand" href="{% url 'dashboard:page_list' %}">
+        <img class="dash-brand-logo" src="{% static 'images/mark.png' %}" alt="">
+        <span class="dash-brand-text">БЮРО</span>
+      </a>
       <nav class="dash-nav" aria-label="Разделы панели">
         <a href="{% url 'dashboard:page_list' %}" class="{% if nav == 'pages' %}active{% endif %}">
           <span class="dash-nav-icon">▤</span> Страницы и контент
