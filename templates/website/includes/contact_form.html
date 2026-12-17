@@ -4,58 +4,7 @@
     <div class="contact-card reveal" style="max-width:760px;margin:0 auto">
       <div class="eyebrow">{{ e.eyebrow|default:"Запрос программы" }}</div>
       <h3 style="font-size:28px">{{ e.title|default:"Расскажите о поездке" }}</h3>
-      <form accept-charset="UTF-8" action="{% url 'website:inquiry_submit' %}" data-django-form="" method="POST" name="contact-request">
-        {% csrf_token %}
-        <input type="hidden" name="submission-token" value="{{ submission_token }}"/>
-        <input name="form-name" type="hidden" value="contact-request"/>
-        <p hidden=""><label>Не заполнять: <input name="bot-field"/></label></p>
-        <div class="field-grid">
-          <div class="field">
-            <label for="contact-request-1-name">Имя</label>
-            <input autocomplete="name" id="contact-request-1-name" maxlength="120" name="name" required=""/>
-          </div>
-          <div class="field">
-            <label for="contact-request-1-phone">Телефон</label>
-            <input autocomplete="tel" id="contact-request-1-phone" inputmode="tel" maxlength="32" name="phone" required="" type="tel"/>
-          </div>
-          <div class="field">
-            <label for="contact-request-1-email">E-mail</label>
-            <input autocomplete="email" id="contact-request-1-email" name="email" type="email"/>
-          </div>
-          <div class="field">
-            <label for="contact-request-1-format">Формат</label>
-            <select id="contact-request-1-format" name="format">
-              <option>Частная поездка</option>
-              <option>Группа</option>
-              <option>DMC / MICE</option>
-              <option>Корпоративная программа</option>
-              <option>Эксклюзив</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="contact-request-1-dates">Даты</label>
-            <input id="contact-request-1-dates" name="dates"/>
-          </div>
-          <div class="field">
-            <label for="contact-request-1-guests">Количество человек</label>
-            <input id="contact-request-1-guests" inputmode="numeric" min="1" name="guests" step="1" type="number"/>
-          </div>
-          <div class="field full">
-            <label for="contact-request-1-comment">Комментарий</label>
-            <textarea id="contact-request-1-comment" maxlength="4000" name="comment"></textarea>
-          </div>
-        </div>
-        <label class="consent">
-          <input name="consent" required="" type="checkbox" value="yes"/>
-          <span>Согласен(на) на обработку персональных данных в соответствии с <a href="{% url 'website:privacy' %}" target="_blank" rel="noopener">Политикой обработки персональных данных</a>.</span>
-        </label>
-        <div class="form-actions">
-          <button class="btn" type="submit" data-consent-submit>Отправить запрос <span class="arrow">→</span></button>
-        </div>
-        <input name="source-page" type="hidden" value="/contacts/"/>
-        <input name="program" type="hidden" value=""/>
-        <p aria-live="polite" class="form-status" hidden="" role="status"></p>
-      </form>
+      {% include 'website/includes/contact_form_fields.html' %}
     </div>
   </div>
 </section>

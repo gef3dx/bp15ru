@@ -49,11 +49,25 @@ def _public_dashboard_page(page_name):
             og_image_url = _static_or_url(page_obj.og_image_path)
         else:
             og_image_url = static("images/hero-home.ed0604ec69.webp")
-        return {
+        payloads = [_section_payload(item, public_only=True) for item in items]
+        result = {
             "dashboard_page": page_obj,
-            "public_sections": [_section_payload(item, public_only=True) for item in items],
+            "public_sections": payloads,
             "og_image_url": og_image_url,
         }
+        if page_name == "contacts":
+            channels = next(
+                (entry for entry in payloads if entry["obj"].section_type == "contacts_channels"),
+                None,
+            )
+            form_section = next(
+                (entry for entry in payloads if entry["obj"].section_type == "contacts_form"),
+                None,
+            )
+            if channels and form_section:
+                result["contacts_channels_section"] = channels
+                result["contacts_form_section"] = form_section
+        return result
     except Exception:
         return None
 

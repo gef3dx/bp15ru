@@ -1,0 +1,33 @@
+{% with ch=channels.effective fm=form_section.effective %}
+<section class="section" {% if ch.anchor %}id="{{ ch.anchor }}"{% endif %}>
+  <div class="container">
+    <div class="contact-layout">
+      <div class="reveal">
+        {% if ch.eyebrow %}<div class="eyebrow">{{ ch.eyebrow }}</div>{% endif %}
+        <h2>{{ ch.title }}</h2>
+        {% if ch.subtitle %}<p class="lead">{{ ch.subtitle }}</p>{% endif %}
+        <div class="contact-lines">
+          {% for card in channels.cards %}
+            <div class="contact-line" data-pv-card-type="{{ card.obj.card_type }}" data-pv-state="{% if not card.is_visible %}hidden {% endif %}{% if card.status == 'draft' %}draft{% endif %}">
+              <div class="ico">{{ card.obj.icon }}</div>
+              <div>
+                <div class="small muted">{{ card.obj.label }}</div>
+                {% if card.obj.link_url %}
+                  <a href="{{ card.obj.link_url }}">{{ card.obj.title }}</a>
+                {% else %}
+                  <span>{{ card.obj.title }}</span>
+                {% endif %}
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+      <div class="contact-card reveal delay-1">
+        <div class="eyebrow">{{ fm.eyebrow|default:"Запрос программы" }}</div>
+        <h3 style="font-size:28px">{{ fm.title|default:"Расскажите о поездке" }}</h3>
+        {% include 'website/includes/contact_form_fields.html' %}
+      </div>
+    </div>
+  </div>
+</section>
+{% endwith %}

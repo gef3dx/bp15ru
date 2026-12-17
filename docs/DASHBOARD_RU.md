@@ -263,7 +263,7 @@ curl -X POST /dashboard/api/pages/ \
 
 ## 8. Тесты
 
-Тесты Dashboard находятся в `dashboard/tests.py` (68 тестов), плюс 32 теста публичного сайта (всего 100):
+Тесты Dashboard находятся в `dashboard/tests.py` (68 тестов), плюс 33 теста публичного сайта (всего 101):
 
 ```bash
 python manage.py test dashboard --settings=config.test_settings

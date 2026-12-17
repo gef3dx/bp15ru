@@ -203,6 +203,39 @@ class PublicContentFromDashboardTests(TestCase):
         self.assertIn('data-consent-submit', html)
         self.assertIn('href="/privacy/"', html)
 
+    def test_contacts_channels_and_form_render_in_single_contact_layout(self):
+        from dashboard.models import Card, Page, Section, Status
+
+        page = Page.objects.create(
+            title="Контакты", slug="contacts", path="/contacts/",
+            status=Status.PUBLISHED, is_visible=True,
+            seo_title="SEO", seo_description="Описание",
+        )
+        channels = Section.objects.create(
+            page=page, section_type="contacts_channels", order=0,
+            status=Status.PUBLISHED, is_visible=True,
+            eyebrow="Связаться с БЮРО", title="Начнем с задачи.",
+            subtitle="Можно позвонить или написать.",
+        )
+        Card.objects.create(
+            section=channels, card_type="contact_channel_card", order=0,
+            icon="☎", label="Телефон", title="+7 (928) 938-40-04",
+            link_url="tel:+79289384004", status=Status.PUBLISHED, is_visible=True,
+        )
+        Section.objects.create(
+            page=page, section_type="contacts_form", order=1,
+            status=Status.PUBLISHED, is_visible=True,
+            eyebrow="Запрос программы", title="Расскажите о поездке",
+        )
+        html = self.client.get("/contacts/").content.decode()
+        self.assertIn('class="contact-layout"', html)
+        self.assertIn("Начнем с задачи.", html)
+        self.assertIn("+7 (928) 938-40-04", html)
+        self.assertIn("Расскажите о поездке", html)
+        self.assertIn('class="contact-card', html)
+        self.assertLess(html.index("Начнем с задачи."), html.index("Расскажите о поездке"))
+        self.assertEqual(html.count('name="contact-request"'), 1)
+
 
 class PrivacyPageContentTests(TestCase):
     def test_privacy_page_uses_published_dashboard_content(self):

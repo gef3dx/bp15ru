@@ -44,7 +44,11 @@
 </div>
 <main id="main-content">
 {% for section in public_sections %}
-  {% if section.obj.section_type == 'contacts_form' %}
+  {% if section.obj.section_type == 'contacts_channels' and contacts_form_section %}
+    {% include 'website/includes/contacts_combined.html' with channels=section form_section=contacts_form_section %}
+  {% elif section.obj.section_type == 'contacts_form' and contacts_channels_section %}
+    {# Форма уже выведена рядом с каналами связи в общем блоке contact-layout. #}
+  {% elif section.obj.section_type == 'contacts_form' %}
     {% include 'website/includes/contact_form.html' with section=section %}
   {% else %}
     {% include section.preview_template %}
