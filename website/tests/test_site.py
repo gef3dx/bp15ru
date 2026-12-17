@@ -56,8 +56,8 @@ class PagesTests(SimpleTestCase):
                 parser = TextParser(); parser.feed(html)
                 name = "home" if path == "/" else path.strip("/")
                 rendered = norm(" ".join(parser.parts))
-                # Captcha question is generated randomly on each render.
-                rendered = norm(re.sub(r"Защита от спама:\s*\d+\s*[+−-]\s*\d+\s*=\s*\?", "", rendered))
+                # Captcha image/token is generated on each render; label is checked separately.
+                rendered = norm(rendered.replace("Защита от спама", ""))
                 self.assertEqual(rendered, norm(originals[name]))
                 self.assertIn("no-store", response.headers.get("Cache-Control", ""))
 
@@ -105,6 +105,8 @@ class PagesTests(SimpleTestCase):
         self.assertIn('name="captcha"', home)
         self.assertIn('name="captcha_token"', home)
         self.assertIn("Защита от спама", home)
+        self.assertIn("data:image/png;base64,", home)
+        self.assertIn('class="captcha-image"', home)
         self.assertIn("Политикой обработки персональных данных", home)
         self.assertIn('href="/privacy/"', home)
 

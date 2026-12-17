@@ -20,7 +20,7 @@ class InquiryForm(forms.Form):
     comment = forms.CharField(label="Комментарий", max_length=4000, required=False, widget=forms.Textarea)
     consent = forms.BooleanField(label="Согласен(на) на обработку персональных данных", required=True)
     captcha_token = forms.CharField(max_length=500, widget=forms.HiddenInput)
-    captcha = forms.CharField(label="Защита от спама", max_length=10)
+    captcha = forms.CharField(label="Код с картинки", max_length=10)
 
     def clean_phone(self):
         value = self.cleaned_data["phone"].strip()
@@ -61,7 +61,7 @@ class InquiryForm(forms.Form):
             token = self.data.get("captcha_token") or data.get("captcha_token")
             if token:
                 if not verify_captcha(token, answer):
-                    self.add_error("captcha", "Неверный ответ на защитный вопрос. Попробуйте ещё раз.")
+                    self.add_error("captcha", "Неверный код с картинки. Попробуйте ещё раз.")
             else:
                 self.add_error("captcha", "Проверка не пройдена. Обновите страницу и попробуйте снова.")
         allowed = CONTACT_FORMATS if data.get("form_name") == "contact-request" else TRIP_FORMATS

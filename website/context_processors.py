@@ -12,7 +12,7 @@ def site_context(request):
     captcha = make_captcha()
     context = {
         "submission_token": signing.dumps(str(uuid.uuid4()), salt=TOKEN_SALT),
-        "captcha_question": captcha["question"],
+        "captcha_image": captcha["image"],
         "captcha_token": captcha["token"],
     }
     try:

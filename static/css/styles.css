@@ -301,8 +301,9 @@
 /* Cookie notice and personal-data consent */
 .btn:disabled,.btn[disabled]{opacity:.48;cursor:not-allowed;transform:none;box-shadow:none}
 .consent a{color:var(--blue);text-decoration:underline;text-underline-offset:2px}
-.captcha-question{color:var(--ink);font-weight:600;white-space:nowrap}
-.captcha-field input[name="captcha"]{max-width:240px}
+.captcha-field input[name="captcha"]{max-width:240px;text-transform:uppercase;letter-spacing:.12em;font-weight:600}
+.captcha-box{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.captcha-image{width:190px;height:64px;border-radius:10px;border:1px solid #d5d9da;background:#f4f1ea;user-select:none;flex:none}
 .cookie-notice{position:fixed;z-index:1300;right:24px;bottom:24px;width:min(430px,calc(100vw - 32px));padding:20px 22px;border-radius:20px;background:#fff;color:var(--ink);border:1px solid rgba(22,34,43,.1);box-shadow:0 24px 70px rgba(22,34,43,.22);display:flex;flex-direction:column;gap:14px}
 .cookie-notice[hidden]{display:none}
 .cookie-notice strong{display:block;font-size:14px;margin-bottom:6px}
