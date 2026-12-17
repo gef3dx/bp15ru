@@ -3,6 +3,11 @@
 from django.db import migrations, models
 
 
+def mark_existing_as_read(apps, schema_editor):
+    Inquiry = apps.get_model("website", "Inquiry")
+    Inquiry.objects.update(is_read=True)
+
+
 class Migration(migrations.Migration):
 
     dependencies = [
@@ -15,4 +20,5 @@ class Migration(migrations.Migration):
             name='is_read',
             field=models.BooleanField(db_index=True, default=False, verbose_name='Прочитана'),
         ),
+        migrations.RunPython(mark_existing_as_read, migrations.RunPython.noop),
     ]
