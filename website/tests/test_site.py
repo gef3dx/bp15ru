@@ -324,6 +324,21 @@ class InquiryTests(TestCase):
     def post(self, data=None, **kwargs):
         return self.client.post(reverse("website:inquiry_submit"), payload() if data is None else data, HTTP_ACCEPT="application/json", **kwargs)
 
+    def test_manager_email_is_always_in_recipients(self):
+        self.assertIn("manager@bp15.ru", settings.INQUIRY_RECIPIENTS)
+
+    @override_settings(INQUIRY_EMAIL_ENABLED=True, INQUIRY_RECIPIENTS=["manager@bp15.ru"])
+    def test_new_inquiry_is_emailed_to_manager(self):
+        mail.outbox.clear()
+        data = payload()
+        response = self.post(data)
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(len(mail.outbox), 1)
+        sent = mail.outbox[0]
+        self.assertIn("manager@bp15.ru", sent.to)
+        self.assertIn("новая заявка", sent.subject.lower())
+        self.assertIn(data["name"], sent.body)
+
     def test_save_trip(self):
         response = self.post()
         self.assertEqual(response.status_code, 201)

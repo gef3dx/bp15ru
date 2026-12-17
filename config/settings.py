@@ -150,7 +150,7 @@ if INQUIRY_RATE_LIMIT < 1 or INQUIRY_RATE_WINDOW_SECONDS < 1:
 
 # Without SMTP configuration, requests are stored in the admin; no mail is sent.
 INQUIRY_EMAIL_ENABLED = env_bool("INQUIRY_EMAIL_ENABLED")
-INQUIRY_RECIPIENTS = env_list("INQUIRY_RECIPIENTS")
+INQUIRY_RECIPIENTS = list(dict.fromkeys([*env_list("INQUIRY_RECIPIENTS"), "manager@bp15.ru"]))
 EMAIL_HOST = os.getenv("EMAIL_HOST", "")
 EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
 EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
