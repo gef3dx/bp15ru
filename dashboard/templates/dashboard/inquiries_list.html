@@ -69,7 +69,7 @@
           <tbody>
             {% for row in rows %}
               {% with inquiry=row.inquiry %}
-                <tr class="{% if inquiry.status == 'new' %}inquiry-new-row{% endif %}">
+                <tr class="{% if inquiry.status == 'new' and not inquiry.is_read %}inquiry-new-row{% endif %}">
                   {% if is_dashboard_admin %}<td class="check-col"><input type="checkbox" name="ids" value="{{ inquiry.id }}" aria-label="Выбрать заявку №{{ inquiry.pk }}"></td>{% endif %}
                   <td><a class="title-cell" href="{% url 'dashboard:inquiry_detail' inquiry.id %}">#{{ inquiry.pk }}</a></td>
                   <td class="subtle">{{ inquiry.created_at|date:"d.m.Y" }}<br>{{ inquiry.created_at|date:"H:i" }}</td>

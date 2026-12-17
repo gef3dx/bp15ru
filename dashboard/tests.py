@@ -1564,6 +1564,33 @@ class InquiryDashboardTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertTrue(response["Location"].startswith("/login/"))
 
+    def test_opening_inquiry_marks_it_read_and_clears_sidebar_badge(self):
+        inquiry = self.submit_site_request(name="Клиент для прочтения")
+        self.assertFalse(inquiry.is_read)
+        self.client.force_login(self.admin)
+
+        # Before opening there is an unread badge in the sidebar.
+        pages_html = self.client.get("/dashboard/pages/").content.decode("utf-8")
+        self.assertIn("dash-nav-count", pages_html)
+        list_html = self.client.get("/dashboard/inquiries/").content.decode("utf-8")
+        self.assertIn("inquiry-new-row", list_html)
+
+        # Opening the inquiry marks it as read and removes the red badge.
+        self.assertEqual(self.client.get(f"/dashboard/inquiries/{inquiry.id}/").status_code, 200)
+        inquiry.refresh_from_db()
+        self.assertTrue(inquiry.is_read)
+        pages_html = self.client.get("/dashboard/pages/").content.decode("utf-8")
+        self.assertNotIn("dash-nav-count", pages_html)
+        list_html = self.client.get("/dashboard/inquiries/").content.decode("utf-8")
+        self.assertNotIn("inquiry-new-row", list_html)
+
+        # A new incoming inquiry shows the badge again.
+        second = self.submit_site_request(name="Второй клиент")
+        self.assertFalse(second.is_read)
+        pages_html = self.client.get("/dashboard/pages/").content.decode("utf-8")
+        self.assertIn("dash-nav-count", pages_html)
+        self.assertIn(">1<", pages_html)
+
 
 # ---------------------------------------------------------------------------
 # Main menu management

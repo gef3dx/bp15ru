@@ -29,6 +29,7 @@ class Inquiry(models.Model):
     submission_key = models.CharField(max_length=64, unique=True, editable=False)
     payload_hash = models.CharField(max_length=64, editable=False)
     status = models.CharField("Статус", max_length=20, choices=Status.choices, default=Status.NEW)
+    is_read = models.BooleanField("Прочитана", default=False, db_index=True)
     notes = models.TextField("Внутренние заметки", blank=True)
     email_status = models.CharField("Уведомление", max_length=16, choices=EmailStatus.choices, default=EmailStatus.DISABLED)
     email_sent_at = models.DateTimeField("Передано SMTP", null=True, blank=True)

@@ -1138,6 +1138,9 @@ def inquiry_detail(request, inquiry_id):
     from website.models import Inquiry
 
     inquiry = get_object_or_404(Inquiry, pk=inquiry_id)
+    if not inquiry.is_read:
+        inquiry.is_read = True
+        inquiry.save(update_fields=["is_read"])
     form = InquiryUpdateForm(request.POST or None, instance=inquiry)
     if request.method == "POST" and form.is_valid():
         form.save()

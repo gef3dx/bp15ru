@@ -87,7 +87,7 @@ def can_delete_object(user, obj):
 def _new_inquiries_count():
     try:
         from website.models import Inquiry
-        return Inquiry.objects.filter(status=Inquiry.Status.NEW).count()
+        return Inquiry.objects.filter(is_read=False).exclude(status=Inquiry.Status.SPAM).count()
     except Exception:
         return 0
 

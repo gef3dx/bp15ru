@@ -8,8 +8,8 @@ admin.site.index_title = "Управление заявками"
 
 @admin.register(Inquiry)
 class InquiryAdmin(admin.ModelAdmin):
-    list_display = ("id", "created_at", "name", "phone", "format", "status", "email_status")
-    list_filter = ("status", "form_name", "email_status", "created_at")
+    list_display = ("id", "created_at", "name", "phone", "format", "status", "is_read", "email_status")
+    list_filter = ("status", "is_read", "form_name", "email_status", "created_at")
     search_fields = ("name", "phone", "email", "program", "comment")
     date_hierarchy = "created_at"
     list_per_page = 30
