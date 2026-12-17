@@ -30,6 +30,17 @@ SITE_URL = os.getenv("SITE_URL", "https://bp15.ru").rstrip("/")
 site_parts = urlsplit(SITE_URL)
 if site_parts.scheme not in {"http", "https"} or not site_parts.hostname or site_parts.username or site_parts.password or site_parts.path or site_parts.query or site_parts.fragment:
     raise ImproperlyConfigured("SITE_URL must be a full origin, e.g. https://bp15.ru (no path).")
+# Always trust the canonical site origin (with and without www) for POST forms.
+if site_parts.hostname:
+    site_hosts = {site_parts.netloc}
+    if site_parts.hostname.startswith("www."):
+        site_hosts.add(site_parts.netloc[4:])
+    else:
+        site_hosts.add("www." + site_parts.netloc)
+    for host in sorted(site_hosts):
+        origin = f"{site_parts.scheme}://{host}"
+        if origin not in CSRF_TRUSTED_ORIGINS:
+            CSRF_TRUSTED_ORIGINS.append(origin)
 
 INSTALLED_APPS = [
     "django.contrib.admin", "django.contrib.auth", "django.contrib.contenttypes",
