@@ -507,6 +507,48 @@ class Card(AuditModel):
         return errors
 
 
+class MenuItem(AuditModel):
+    """Пункт главного меню сайта (шапка и мобильное меню)."""
+
+    label = models.CharField("Название пункта", max_length=100)
+    url = models.CharField(
+        "Ссылка", max_length=500,
+        help_text="Например: /bureau/, #formats, https://bp15.ru, tel:+79289384004 или mailto:info@bp15.ru",
+    )
+    order = models.PositiveIntegerField("Порядок", default=0, db_index=True)
+    is_visible = models.BooleanField("Показывать в меню", default=True)
+    open_in_new_tab = models.BooleanField("Открывать в новой вкладке", default=False)
+    status = models.CharField("Статус", max_length=16, choices=Status.choices, default=Status.PUBLISHED)
+
+    class Meta:
+        ordering = ["order", "id"]
+        verbose_name = "Пункт меню"
+        verbose_name_plural = "Меню сайта"
+        indexes = [models.Index(fields=["status", "is_visible", "order"], name="menuitem_status_order_idx")]
+
+    def __str__(self):
+        return f"{self.label} → {self.url}"
+
+    def clean(self):
+        super().clean()
+        label = (self.label or "").strip()
+        url = (self.url or "").strip()
+        if not label:
+            raise ValidationError({"label": "Укажите название пункта меню."})
+        if not url:
+            raise ValidationError({"url": "Укажите ссылку."})
+        allowed = ("/", "#", "http://", "https://", "tel:", "mailto:")
+        if not url.startswith(allowed):
+            raise ValidationError({"url": "Ссылка должна начинаться с /, #, http://, https://, tel: или mailto:."})
+        if url.startswith("//"):
+            raise ValidationError({"url": "Ссылка не должна начинаться с двойного слеша."})
+
+    def save(self, *args, **kwargs):
+        self.label = (self.label or "").strip()
+        self.url = (self.url or "").strip()
+        super().save(*args, **kwargs)
+
+
 # ---------------------------------------------------------------------------
 # Named proxy models required by the content architecture
 # ---------------------------------------------------------------------------
@@ -580,6 +622,6 @@ _install_section_proxies()
 _install_card_proxies()
 
 __all__ = [
-    "Status", "MediaAsset", "Page", "Section", "PageSection", "Card",
+    "Status", "MediaAsset", "Page", "Section", "PageSection", "Card", "MenuItem",
     "SECTION_TYPES", "CARD_TYPES",
 ] + [item.model_name for item in SECTION_TYPES.values()] + [item.model_name for item in CARD_TYPES.values()]

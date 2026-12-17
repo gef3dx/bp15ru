@@ -38,6 +38,7 @@ from .forms import (
     DashboardUserEditForm,
     InquiryUpdateForm,
     MediaAssetForm,
+    MenuItemForm,
     PageForm,
     PageSearchForm,
     PageSectionForm,
@@ -45,7 +46,7 @@ from .forms import (
     SectionTypeForm,
     SharedSectionAttachForm,
 )
-from .models import Card, MediaAsset, Page, PageSection, Section, Status
+from .models import Card, MediaAsset, MenuItem, Page, PageSection, Section, Status
 from .permissions import (
     ROLE_ADMIN,
     ROLE_EDITOR,
@@ -71,6 +72,7 @@ from .services import (
     publish_section,
     draft_placement,
     reorder_cards,
+    reorder_menu_items,
     reorder_page_items,
     search_pages,
     toggle_card_visibility,
@@ -1165,6 +1167,82 @@ def inquiry_delete(request, inquiry_id):
         warning="Заявка будет удалена без возможности восстановления.",
         cancel_url=reverse("dashboard:inquiry_detail", args=[inquiry.pk]),
     ))
+
+
+@editor_required
+def menu_list(request):
+    items = MenuItem.objects.all().order_by("order", "id")
+    return render(request, "dashboard/menu_list.html", _ctx(
+        request, nav="menu", items=items,
+    ))
+
+
+@editor_required
+def menu_create(request):
+    form = MenuItemForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        item = form.save(commit=False)
+        item.created_by = request.user
+        item.updated_by = request.user
+        item.save()
+        messages.success(request, f"Пункт меню «{item.label}» добавлен.")
+        return redirect("dashboard:menu_list")
+    return render(request, "dashboard/menu_form.html", _ctx(
+        request, nav="menu", form=form, item=None, title="Новый пункт меню",
+    ))
+
+
+@editor_required
+def menu_edit(request, item_id):
+    item = get_object_or_404(MenuItem, pk=item_id)
+    form = MenuItemForm(request.POST or None, instance=item)
+    if request.method == "POST" and form.is_valid():
+        item = form.save(commit=False)
+        item.updated_by = request.user
+        item.save()
+        messages.success(request, f"Пункт меню «{item.label}» сохранён.")
+        return redirect("dashboard:menu_list")
+    return render(request, "dashboard/menu_form.html", _ctx(
+        request, nav="menu", form=form, item=item, title=f"Пункт меню: {item.label}",
+    ))
+
+
+@editor_required
+def menu_delete(request, item_id):
+    item = get_object_or_404(MenuItem, pk=item_id)
+    if request.method == "POST":
+        label = item.label
+        item.delete()
+        messages.success(request, f"Пункт меню «{label}» удалён.")
+        return redirect("dashboard:menu_list")
+    return render(request, "dashboard/confirm_delete.html", _ctx(
+        request, nav="menu", object=item,
+        title=f"Удалить пункт меню «{item.label}»?",
+        warning="Ссылка исчезнет из шапки и мобильного меню сайта.",
+        cancel_url=reverse("dashboard:menu_list"),
+    ))
+
+
+@require_POST
+@editor_required
+def menu_toggle(request, item_id):
+    item = get_object_or_404(MenuItem, pk=item_id)
+    item.is_visible = not item.is_visible
+    item.updated_by = request.user
+    item.save(update_fields=["is_visible", "updated_by", "updated_at"])
+    messages.info(request, "Пункт меню показан." if item.is_visible else "Пункт меню скрыт.")
+    return redirect(_safe_next(request, reverse("dashboard:menu_list")))
+
+
+@require_POST
+@editor_required
+def menu_reorder(request):
+    try:
+        payload = json.loads(request.body or "{}")
+        reorder_menu_items(payload.get("ids", []))
+    except (ValueError, ValidationError) as exc:
+        return JsonResponse({"ok": False, "error": str(exc)}, status=400)
+    return JsonResponse({"ok": True})
 
 
 @require_POST

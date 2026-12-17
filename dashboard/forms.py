@@ -25,7 +25,7 @@ from .content_schema import (
     section_types_for_page,
     shared_section_types,
 )
-from .models import Card, MediaAsset, Page, PageSection, Section, Status
+from .models import Card, MediaAsset, MenuItem, Page, PageSection, Section, Status
 from .permissions import (
     ROLE_ADMIN,
     ROLE_EDITOR,
@@ -752,3 +752,32 @@ class InquiryUpdateForm(forms.ModelForm):
         self.fields["status"].help_text = "Новая → В работе → Завершена. Спам скрывает заявку из рабочего списка."
         self.fields["notes"].label = "Внутренние заметки"
         self.fields["notes"].help_text = "Видны только сотрудникам в Dashboard и не отправляются клиенту."
+
+
+class MenuItemForm(forms.ModelForm):
+    class Meta:
+        model = MenuItem
+        fields = ["label", "url", "order", "status", "is_visible", "open_in_new_tab"]
+        widgets = {
+            "label": TEXT,
+            "url": TEXT,
+            "order": NUMBER,
+            "status": SELECT,
+            "is_visible": CHECK,
+            "open_in_new_tab": CHECK,
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["label"].label = "Название пункта"
+        self.fields["label"].help_text = "Текст ссылки в шапке и мобильном меню, например «БЮРО» или «Программы»."
+        self.fields["url"].label = "Ссылка"
+        self.fields["url"].help_text = "Куда ведёт пункт: /bureau/, /programs/, https://…, tel:+7…, mailto:… или #якорь."
+        self.fields["order"].label = "Порядок"
+        self.fields["order"].help_text = "Меньше число — левее пункт в меню. Порядок также можно менять перетаскиванием в списке."
+        self.fields["status"].label = "Статус"
+        self.fields["status"].help_text = "Опубликованный и видимый пункт показывается на сайте."
+        self.fields["is_visible"].label = "Показывать в меню"
+        self.fields["is_visible"].help_text = "Снимите галочку, чтобы временно скрыть пункт, не удаляя его."
+        self.fields["open_in_new_tab"].label = "Открывать в новой вкладке"
+        self.fields["open_in_new_tab"].help_text = "Обычно не требуется — оставьте выключенным для внутренних страниц."

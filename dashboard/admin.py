@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.db.models import Count
 
-from .models import Card, MediaAsset, Page, PageSection, Section
+from .models import Card, MediaAsset, MenuItem, Page, PageSection, Section
 
 admin.site.site_header = "БЮРО путешествий — контент и заявки"
 admin.site.site_title = "БЮРО путешествий"
@@ -143,6 +143,22 @@ class CardAdmin(admin.ModelAdmin):
     @admin.display(description="Модель")
     def model_name(self, obj):
         return obj.model_name
+
+    def save_model(self, request, obj, form, change):
+        if not obj.created_by_id:
+            obj.created_by = request.user
+        obj.updated_by = request.user
+        super().save_model(request, obj, form, change)
+
+
+@admin.register(MenuItem)
+class MenuItemAdmin(admin.ModelAdmin):
+    list_display = ("id", "label", "url", "order", "is_visible", "open_in_new_tab", "status", "updated_at")
+    list_filter = ("status", "is_visible", "open_in_new_tab")
+    search_fields = ("label", "url")
+    list_editable = ("order", "is_visible")
+    ordering = ("order", "id")
+    readonly_fields = ("created_at", "updated_at", "created_by", "updated_by")
 
     def save_model(self, request, obj, form, change):
         if not obj.created_by_id:

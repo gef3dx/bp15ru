@@ -16,9 +16,10 @@ from django.core.management.base import BaseCommand
 from django.db import transaction
 from django.db.models import Max
 
-from dashboard.models import Card, Page, PageSection, Section, Status
+from dashboard.models import Card, MenuItem, Page, PageSection, Section, Status
 from dashboard.seed_data import (
     CARD_FIELDS,
+    MENU_ITEMS,
     PAGES,
     PLACEMENTS,
     SECTIONS,
@@ -59,6 +60,7 @@ class Command(BaseCommand):
             Card.objects.all().delete()
             Section.objects.all().delete()
             Page.objects.all().delete()
+            MenuItem.objects.all().delete()
             self.stdout.write("Existing content removed (--reset).")
 
         pages = {}
@@ -146,6 +148,25 @@ class Command(BaseCommand):
                 placement.save(update_fields=["created_by"])
             placement_count += 1
         self.stdout.write(f"PageSection placements: {placement_count}")
+
+        menu_count = 0
+        for data in MENU_ITEMS:
+            menu_item, created = MenuItem.objects.update_or_create(
+                url=data["url"],
+                defaults={
+                    "label": data["label"],
+                    "order": data.get("order", 0),
+                    "open_in_new_tab": data.get("open_in_new_tab", False),
+                    "status": Status.PUBLISHED,
+                    "is_visible": True,
+                    "updated_by": user,
+                },
+            )
+            if created:
+                menu_item.created_by = user
+                menu_item.save(update_fields=["created_by"])
+            menu_count += 1
+        self.stdout.write(f"Menu items: {menu_count}")
 
         # Any seeded section that is no longer in the dataset is left untouched
         # unless --reset was used; the command is safe to run repeatedly.

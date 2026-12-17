@@ -258,6 +258,21 @@ def toggle_card_visibility(card: Card):
     return card.is_visible
 
 
+@transaction.atomic
+def reorder_menu_items(ids) -> None:
+    from .models import MenuItem
+
+    try:
+        ordered = [int(value) for value in ids]
+    except (TypeError, ValueError):
+        raise ValidationError("Некорректный список пунктов меню.")
+    current = set(MenuItem.objects.values_list("pk", flat=True))
+    if len(ordered) != len(set(ordered)) or set(ordered) != current:
+        raise ValidationError("Порядок должен содержать все пункты меню без пропусков.")
+    for index, item_id in enumerate(ordered):
+        MenuItem.objects.filter(pk=item_id).update(order=index)
+
+
 def page_stats():
     return {
         "pages": Page.objects.count(),

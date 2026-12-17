@@ -28,6 +28,7 @@ from .models import (
     HomeHeroCard,
     HomeHeroSection,
     MediaAsset,
+    MenuItem,
     Page,
     PageSection,
     RouteMapPointCard,
@@ -878,6 +879,11 @@ class SeedTests(TestCase):
         self.assertEqual(Section.objects.filter(is_repeatable=False).count(), 39)
         self.assertEqual(Card.objects.count(), 161)
         self.assertEqual(PageSection.objects.count(), 9)
+        self.assertEqual(MenuItem.objects.count(), 6)
+        self.assertEqual(
+            list(MenuItem.objects.order_by("order").values_list("label", flat=True)),
+            ["БЮРО", "Об Осетии", "DMC и MICE", "Программы", "Эксклюзив", "Контакты"],
+        )
 
         self.assertTrue(all(p.status == Status.PUBLISHED and p.is_visible for p in Page.objects.all()))
         self.assertTrue(all(s.status == Status.PUBLISHED and s.is_visible for s in Section.objects.all()))
@@ -939,6 +945,7 @@ class SeedTests(TestCase):
         self.assertEqual(Page.objects.count(), 8)
         self.assertEqual(Section.objects.count(), 41)
         self.assertEqual(Card.objects.count(), 161)
+        self.assertEqual(MenuItem.objects.count(), 6)
         self.assertEqual(Page.objects.get(slug="home").created_by, admin)
         self.assertEqual(Page.objects.get(slug="home").updated_by, admin)
         first_card = Card.objects.order_by("pk").first()
@@ -1557,6 +1564,10 @@ class InquiryDashboardTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertTrue(response["Location"].startswith("/login/"))
 
+
+# ---------------------------------------------------------------------------
+# Main menu management
+# ---------------------------------------------------------------------------
     def test_admin_bulk_delete_inquiries_with_selection_and_guards(self):
         first = self.submit_site_request(name="Первый Клиент", email="first@example.com")
         second = self.submit_site_request(name="Второй Клиент", email="second@example.com")
@@ -1606,3 +1617,123 @@ class InquiryDashboardTests(TestCase):
         response = self.client.post(f"/dashboard/inquiries/{third.id}/delete/")
         self.assertEqual(response.status_code, 302)
         self.assertFalse(self.Inquiry.objects.filter(pk=third.pk).exists())
+
+class MenuManagementTests(JsonApiMixin, TestCase):
+    def setUp(self):
+        self.admin = make_user("menu_admin", "admin")
+        self.editor = make_user("menu_editor", "editor")
+        self.viewer = make_user("menu_viewer", "viewer")
+        self.client = Client()
+
+    def test_menu_list_create_edit_toggle_reorder_delete(self):
+        self.client.force_login(self.admin)
+        response = self.client.get("/dashboard/menu/")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("Меню сайта", response.content.decode("utf-8"))
+
+        response = self.client.post("/dashboard/menu/new/", {
+            "label": "Афиша",
+            "url": "/programs/",
+            "order": "0",
+            "status": "published",
+            "is_visible": "on",
+        })
+        self.assertEqual(response.status_code, 302)
+        first = MenuItem.objects.get(label="Афиша")
+        self.assertEqual(first.url, "/programs/")
+        self.assertEqual(first.created_by, self.admin)
+        self.assertTrue(first.is_visible)
+        self.assertFalse(first.open_in_new_tab)
+
+        response = self.client.post("/dashboard/menu/new/", {
+            "label": "Вторая ссылка",
+            "url": "https://example.com",
+            "order": "1",
+            "status": "published",
+            "is_visible": "on",
+            "open_in_new_tab": "on",
+        })
+        self.assertEqual(response.status_code, 302)
+        second = MenuItem.objects.get(label="Вторая ссылка")
+        self.assertTrue(second.open_in_new_tab)
+
+        # Invalid URL is rejected.
+        response = self.client.post("/dashboard/menu/new/", {
+            "label": "Плохая ссылка",
+            "url": "javascript:alert(1)",
+            "order": "2",
+            "status": "published",
+            "is_visible": "on",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(MenuItem.objects.filter(label="Плохая ссылка").exists())
+
+        # Editing updates label, URL, status, and order.
+        response = self.client.post(f"/dashboard/menu/{first.id}/edit/", {
+            "label": "Программы и афиша",
+            "url": "/programs/",
+            "order": "3",
+            "status": "draft",
+            "is_visible": "on",
+        })
+        self.assertEqual(response.status_code, 302)
+        first.refresh_from_db()
+        self.assertEqual(first.label, "Программы и афиша")
+        self.assertEqual(first.status, Status.DRAFT)
+        self.assertEqual(first.order, 3)
+        self.assertEqual(first.updated_by, self.admin)
+
+        # Toggle visibility.
+        self.client.post(f"/dashboard/menu/{first.id}/toggle/")
+        first.refresh_from_db()
+        self.assertFalse(first.is_visible)
+        self.client.post(f"/dashboard/menu/{first.id}/toggle/")
+        first.refresh_from_db()
+        self.assertTrue(first.is_visible)
+
+        # Drag-and-drop reorder.
+        ids = list(MenuItem.objects.order_by("order", "id").values_list("pk", flat=True))
+        response = self.post_json("/dashboard/menu/reorder/", {"ids": list(reversed(ids))})
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()["ok"])
+        self.assertEqual(
+            list(MenuItem.objects.order_by("order").values_list("pk", flat=True)),
+            list(reversed(ids)),
+        )
+        self.assertEqual(self.post_json("/dashboard/menu/reorder/", {"ids": [first.id]}).status_code, 400)
+
+        # Delete with confirmation.
+        self.assertEqual(self.client.get(f"/dashboard/menu/{second.id}/delete/").status_code, 200)
+        response = self.client.post(f"/dashboard/menu/{second.id}/delete/")
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(MenuItem.objects.filter(pk=second.pk).exists())
+
+    def test_menu_permissions_and_context(self):
+        item = MenuItem.objects.create(
+            label="Меню из админки", url="/programs/", order=0,
+            status=Status.PUBLISHED, is_visible=True,
+        )
+        self.client.force_login(self.editor)
+        self.assertEqual(self.client.get("/dashboard/menu/").status_code, 200)
+        self.assertEqual(self.client.post("/dashboard/menu/new/", {
+            "label": "Редакторская ссылка", "url": "/contacts/", "order": "1",
+            "status": "published", "is_visible": "on",
+        }).status_code, 302)
+        self.assertTrue(MenuItem.objects.filter(label="Редакторская ссылка").exists())
+
+        self.client.force_login(self.viewer)
+        self.assertEqual(self.client.get("/dashboard/menu/").status_code, 403)
+        self.assertEqual(self.client.post("/dashboard/menu/new/", {
+            "label": "Нельзя", "url": "/", "order": "0", "status": "published", "is_visible": "on",
+        }).status_code, 403)
+
+        # Only published and visible items reach the template context.
+        MenuItem.objects.create(label="Черновик меню", url="/draft/", order=1, status=Status.DRAFT, is_visible=True)
+        MenuItem.objects.create(label="Скрытая ссылка", url="/hidden/", order=2, status=Status.PUBLISHED, is_visible=False)
+        from website.context_processors import site_context
+        from django.test import RequestFactory
+        request = RequestFactory().get("/")
+        items = site_context(request)["menu_items"]
+        self.assertEqual([entry.label for entry in items], ["Меню из админки", "Редакторская ссылка"])
+        self.assertEqual(items[0].pk, item.pk)
+

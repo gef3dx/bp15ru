@@ -1,0 +1,64 @@
+{% extends 'dashboard/base.html' %}
+{% block title %}{{ title }}{% endblock %}
+{% block topbar_title %}{{ title }}{% endblock %}
+{% block crumbs %}<a href="{% url 'dashboard:menu_list' %}">Меню сайта</a>{% if item %} → {{ item.label }}{% else %} → новая ссылка{% endif %}{% endblock %}
+{% block topbar_actions %}
+  <a class="dash-btn" href="{% url 'dashboard:menu_list' %}">К списку меню</a>
+{% endblock %}
+{% block content %}
+  <div class="dash-form-page form-with-aside-page">
+    <div class="form-intro">
+      <div>
+        <div class="eyebrow-label">{% if item %}Редактирование ссылки{% else %}Новая ссылка{% endif %}</div>
+        <h2>{% if item %}{{ item.label }}{% else %}Добавить пункт меню{% endif %}</h2>
+        <p>Пункт появится в шапке сайта, мобильном меню и в разделе «Разделы» футера, если он опубликован и видим.</p>
+      </div>
+    </div>
+
+    <div class="form-with-aside">
+      <div class="form-main">
+        <form class="dash-form" method="post" novalidate>
+          {% csrf_token %}
+          {% if form.non_field_errors %}<div class="dash-message error" style="margin:0">{{ form.non_field_errors }}</div>{% endif %}
+          <div class="form-section">
+            <h3>Ссылка в меню</h3>
+            <div class="form-grid">
+              {% include 'dashboard/partials/field.html' with field=form.label %}
+              {% include 'dashboard/partials/field.html' with field=form.url %}
+            </div>
+          </div>
+          <div class="form-section">
+            <h3>Показ и порядок</h3>
+            <div class="form-grid">
+              {% include 'dashboard/partials/field.html' with field=form.order %}
+              {% include 'dashboard/partials/field.html' with field=form.status %}
+              {% include 'dashboard/partials/field.html' with field=form.is_visible %}
+              {% include 'dashboard/partials/field.html' with field=form.open_in_new_tab %}
+            </div>
+          </div>
+          <div class="form-actions form-sticky">
+            <button class="dash-btn primary" type="submit">{% if item %}Сохранить изменения{% else %}Добавить ссылку{% endif %}</button>
+            <a class="dash-btn" href="{% url 'dashboard:menu_list' %}">Отмена</a>
+            {% if item %}<a class="dash-btn danger" href="{% url 'dashboard:menu_delete' item.id %}">Удалить</a>{% endif %}
+          </div>
+        </form>
+      </div>
+
+      <aside class="form-aside">
+        <section class="aside-card">
+          <h3>Предпросмотр</h3>
+          <div class="menu-link-preview">
+            <span class="menu-link-preview-label">{% if form.label.value %}{{ form.label.value }}{% else %}Название пункта{% endif %}</span>
+            <span class="small muted mono">{% if form.url.value %}{{ form.url.value }}{% else %}/example/{% endif %}</span>
+          </div>
+          <p>Так пункт будет выглядеть в навигации. Точный вид зависит от шапки сайта и ширины экрана.</p>
+        </section>
+        <section class="aside-card aside-tip">
+          <h3>Подсказка</h3>
+          <p>Для внутренних страниц используйте путь от корня: <span class="mono">/bureau/</span>, <span class="mono">/ossetia/</span>, <span class="mono">/programs/</span>.</p>
+          <p>Для якоря на странице подойдёт <span class="mono">#formats</span>. Для телефона — <span class="mono">tel:+79289384004</span>.</p>
+        </section>
+      </aside>
+    </div>
+  </div>
+{% endblock %}

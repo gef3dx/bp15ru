@@ -349,6 +349,11 @@ input.dash-file { height: 42px; min-height: 42px; padding: 6px 10px; }
 .inquiry-status.spam { background: var(--dash-red-soft); color: #7d2b20; border-color: #e2b8ae; }
 .inquiries-table .check-col { width: 34px; text-align: center; padding-left: 10px; padding-right: 6px; }
 .inquiries-table .check-col input { width: 16px; height: 16px; accent-color: var(--dash-blue); cursor: pointer; }
+.dash-table .drag-handle { cursor: grab; color: #a59e90; font-size: 15px; text-align: center; user-select: none; }
+.dash-table tr.dragging { opacity: .45; }
+.dash-table tr.drop-target td { border-top: 2px solid var(--dash-blue); }
+.menu-link-preview { display: grid; gap: 4px; padding: 12px 14px; border: 1px solid #eee9df; border-radius: 12px; background: #fff; margin-bottom: 10px; }
+.menu-link-preview-label { font-size: 13px; font-weight: 600; }
 
 .user-cell { display: flex; align-items: center; gap: 10px; }
 .user-avatar {

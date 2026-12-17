@@ -76,7 +76,7 @@
           kind: item.getAttribute("data-kind") || "unique",
           id: item.getAttribute("data-drag-id"),
         }));
-        const payload = payloadKind === "cards" || payloadKind === "pages"
+        const payload = payloadKind === "cards" || payloadKind === "pages" || payloadKind === "menu"
           ? { ids: items.map((item) => Number(item.id)) }
           : { items: items.map((item) => ({ kind: item.kind, id: Number(item.id) })) };
         try {

@@ -118,12 +118,9 @@
       </a>
       {% with current=page.path %}
       <nav aria-label="Основная навигация" class="nav">
-        <a class="{% if current == '/bureau/' %}active{% endif %}" {% if current == '/bureau/' %}aria-current="page"{% endif %} href="/bureau/">БЮРО</a>
-        <a class="{% if current == '/ossetia/' %}active{% endif %}" {% if current == '/ossetia/' %}aria-current="page"{% endif %} href="/ossetia/">Об Осетии</a>
-        <a class="{% if current == '/dmc-mice/' %}active{% endif %}" {% if current == '/dmc-mice/' %}aria-current="page"{% endif %} href="/dmc-mice/">DMC и MICE</a>
-        <a class="{% if current == '/programs/' %}active{% endif %}" {% if current == '/programs/' %}aria-current="page"{% endif %} href="/programs/">Программы</a>
-        <a class="{% if current == '/exclusive/' %}active{% endif %}" {% if current == '/exclusive/' %}aria-current="page"{% endif %} href="/exclusive/">Эксклюзив</a>
-        <a class="{% if current == '/contacts/' %}active{% endif %}" {% if current == '/contacts/' %}aria-current="page"{% endif %} href="/contacts/">Контакты</a>
+        {% for item in menu_items %}
+          <a class="{% if current == item.url %}active{% endif %}" {% if current == item.url %}aria-current="page"{% endif %} href="{{ item.url }}">{{ item.label }}</a>
+        {% endfor %}
       </nav>
       {% endwith %}
       <a class="btn header-cta" href="#">Подобрать программу</a>

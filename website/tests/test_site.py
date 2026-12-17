@@ -237,6 +237,49 @@ class PublicContentFromDashboardTests(TestCase):
         self.assertEqual(html.count('name="contact-request"'), 1)
 
 
+class MenuContentFromDashboardTests(TestCase):
+    def test_public_header_mobile_and_footer_use_menu_items_from_dashboard(self):
+        from dashboard.models import Card, MenuItem, Page, Section, Status
+
+        page = Page.objects.create(
+            title="Главная", slug="home", path="/",
+            status=Status.PUBLISHED, is_visible=True,
+            seo_title="SEO", seo_description="Описание",
+        )
+        hero = Section.objects.create(
+            page=page, section_type="home_hero", order=0,
+            status=Status.PUBLISHED, is_visible=True,
+            title="Заголовок", subtitle="Подзаголовок",
+        )
+        Card.objects.create(
+            section=hero, card_type="home_hero_card", order=0,
+            title="гостей", value="10", label="гостей",
+            status=Status.PUBLISHED, is_visible=True,
+        )
+        MenuItem.objects.create(label="Главная ссылка", url="/programs/", order=0, status=Status.PUBLISHED, is_visible=True)
+        MenuItem.objects.create(label="Внешняя ссылка", url="https://example.com", order=1, status=Status.PUBLISHED, is_visible=True, open_in_new_tab=True)
+        MenuItem.objects.create(label="Черновик меню", url="/draft/", order=2, status=Status.DRAFT, is_visible=True)
+        MenuItem.objects.create(label="Скрытая меню", url="/hidden/", order=3, status=Status.PUBLISHED, is_visible=False)
+
+        html = self.client.get("/").content.decode()
+        self.assertIn("Главная ссылка", html)
+        self.assertIn('href="/programs/"', html)
+        self.assertIn("Внешняя ссылка", html)
+        self.assertIn('href="https://example.com"', html)
+        self.assertIn('target="_blank"', html)
+        self.assertNotIn("Черновик меню", html)
+        self.assertNotIn("Скрытая меню", html)
+        # Header, mobile menu and footer each contain the visible menu links.
+        self.assertGreaterEqual(html.count('href="/programs/"'), 3)
+        self.assertGreaterEqual(html.count('href="https://example.com"'), 3)
+
+        # Privacy page uses the same menu too.
+        privacy = self.client.get("/privacy/").content.decode()
+        self.assertIn("Главная ссылка", privacy)
+        self.assertIn("Внешняя ссылка", privacy)
+        self.assertNotIn("Черновик меню", privacy)
+
+
 class PrivacyPageContentTests(TestCase):
     def test_privacy_page_uses_published_dashboard_content(self):
         from dashboard.models import Card, Page, Section, Status

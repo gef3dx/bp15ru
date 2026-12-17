@@ -32,6 +32,13 @@ urlpatterns = [
     path("cards/<int:card_id>/draft/", views.card_draft, name="card_draft"),
     path("cards/<int:card_id>/preview/", views.card_preview, name="card_preview"),
 
+    path("menu/", views.menu_list, name="menu_list"),
+    path("menu/new/", views.menu_create, name="menu_create"),
+    path("menu/reorder/", views.menu_reorder, name="menu_reorder"),
+    path("menu/<int:item_id>/edit/", views.menu_edit, name="menu_edit"),
+    path("menu/<int:item_id>/toggle/", views.menu_toggle, name="menu_toggle"),
+    path("menu/<int:item_id>/delete/", views.menu_delete, name="menu_delete"),
+
     path("inquiries/", views.inquiry_list, name="inquiry_list"),
     path("inquiries/bulk-delete/", views.inquiry_bulk_delete, name="inquiry_bulk_delete"),
     path("inquiries/<int:inquiry_id>/", views.inquiry_detail, name="inquiry_detail"),

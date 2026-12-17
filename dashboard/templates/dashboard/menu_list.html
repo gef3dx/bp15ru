@@ -1,0 +1,76 @@
+{% extends 'dashboard/base.html' %}
+{% block title %}Меню сайта{% endblock %}
+{% block topbar_title %}Меню сайта{% endblock %}
+{% block crumbs %}Навигация → пункты главного меню{% endblock %}
+{% block topbar_actions %}
+  <a class="dash-btn primary" href="{% url 'dashboard:menu_create' %}">+ Добавить ссылку</a>
+{% endblock %}
+{% block content %}
+  <div class="dash-message info" style="margin:0 0 16px">
+    Здесь настраивается главное меню сайта — ссылки в шапке и мобильном меню. На сайте показываются только пункты со статусом
+    <b>«Опубликовано»</b> и включённой галочкой «Показывать в меню». Порядок пунктов можно менять перетаскиванием за ⠿.
+  </div>
+
+  <section class="dash-pane">
+    <div class="dash-pane-head">
+      <div>
+        <h2>Пункты меню</h2>
+        <div class="small muted">{% if items %}Перетаскивайте строки, чтобы менять порядок ссылок.{% else %}Добавьте первую ссылку в меню.{% endif %}</div>
+      </div>
+      <span class="dash-badge count">{{ items|length }}</span>
+    </div>
+    <div class="dash-pane-body" style="padding:0">
+      <div class="table-scroll">
+        <table class="dash-table">
+          <tbody data-sortable data-reorder-kind="menu" data-reorder-url="{% url 'dashboard:menu_reorder' %}">
+            {% for item in items %}
+              <tr data-drag-id="{{ item.id }}" data-kind="menu">
+                <td class="drag-handle" title="Перетащите, чтобы изменить порядок" style="width:34px">⠿</td>
+                <td>
+                  <a class="title-cell" href="{% url 'dashboard:menu_edit' item.id %}">{{ item.label }}</a>
+                  <div class="subtle mono">{{ item.url }}</div>
+                </td>
+                <td>
+                  {% if item.status == 'published' %}<span class="dash-badge published">Опубликовано</span>{% else %}<span class="dash-badge draft">Черновик</span>{% endif %}
+                  {% if item.is_visible %}<span class="dash-badge unique">Видим</span>{% else %}<span class="dash-badge hidden">Скрыт</span>{% endif %}
+                  {% if item.open_in_new_tab %}<span class="dash-badge count">новая вкладка</span>{% endif %}
+                </td>
+                <td class="subtle">Позиция {{ item.order|add:1 }}</td>
+                <td>
+                  <div class="dash-actions">
+                    <a class="dash-btn small primary" href="{% url 'dashboard:menu_edit' item.id %}">Изменить</a>
+                    <form method="post" action="{% url 'dashboard:menu_toggle' item.id %}">
+                      {% csrf_token %}
+                      <button class="dash-btn small" type="submit">{% if item.is_visible %}Скрыть{% else %}Показать{% endif %}</button>
+                    </form>
+                    <a class="dash-btn small danger" href="{% url 'dashboard:menu_delete' item.id %}">Удалить</a>
+                  </div>
+                </td>
+              </tr>
+            {% empty %}
+              <tr>
+                <td colspan="5">
+                  <div class="empty">
+                    В меню пока нет ссылок.
+                    <a class="dash-btn primary" href="{% url 'dashboard:menu_create' %}" style="margin-left:8px">+ Добавить ссылку</a>
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="dash-pane mt">
+    <div class="dash-pane-head"><h2>Как это работает на сайте</h2></div>
+    <div class="dash-pane-body">
+      <div class="user-role-help">
+        <div><b>Шапка сайта</b> <span>Пункты выводятся слева направо в порядке из этого списка.</span></div>
+        <div><b>Мобильное меню</b> <span>Использует тот же список ссылок и порядок.</span></div>
+        <div><b>Футер «Разделы»</b> <span>Также собирается из опубликованных видимых пунктов меню.</span></div>
+      </div>
+    </div>
+  </section>
+{% endblock %}
