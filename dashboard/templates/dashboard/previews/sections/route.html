@@ -1,4 +1,4 @@
-{% load static %}{% with e=section.effective t=section.obj.section_type %}
+{% load static l10n %}{% with e=section.effective t=section.obj.section_type %}
 {% if t == 'route_map' %}
   <section class="section greenwash" {% if e.anchor %}id="{{ e.anchor }}"{% endif %}>
     <div class="container">
@@ -32,7 +32,7 @@
               <g aria-label="{{ card.obj.title }}" aria-pressed="{% if forloop.first %}true{% else %}false{% endif %}"
                  class="route-node{% if forloop.first %} active{% endif %}"
                  data-image="{{ card.image_url }}" data-route="{{ card.obj.config.route|default:'' }}" data-title="{{ card.obj.title }}"
-                 role="button" tabindex="0" transform="translate({{ card.obj.map_x|default:0 }} {{ card.obj.map_y|default:0 }})"
+                 role="button" tabindex="0" transform="translate({{ card.obj.map_x|default:0|unlocalize }} {{ card.obj.map_y|default:0|unlocalize }})"
                  data-pv-state="{% if not card.is_visible %}hidden {% endif %}{% if card.status == 'draft' %}draft{% endif %}">
                 <circle class="node-hit" r="24"></circle>
                 <circle class="node-ring" r="13"></circle>
