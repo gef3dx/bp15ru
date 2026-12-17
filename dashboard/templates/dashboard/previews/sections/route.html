@@ -45,7 +45,7 @@
             {% if forloop.first %}
               <a aria-label="Программы путешествий: {{ card.obj.title }}" class="atlas-preview" href="{{ card.obj.link_url|default:'/programs/' }}">
                 {% if card.image_url %}<img alt="{{ card.obj.title }}" data-atlas-img="" loading="lazy" src="{{ card.image_url }}">{% endif %}
-                <span aria-live="polite" class="atlas-caption">{{ card.obj.title }}</span>
+                <span aria-live="polite" class="atlas-caption" data-atlas-cap="">{{ card.obj.title }}</span>
                 <span aria-hidden="true" class="atlas-preview-arrow">↗</span>
               </a>
             {% endif %}

@@ -1,0 +1,53 @@
+{% extends 'website/base.html' %}{% load static %}
+{% block head %}<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>{{ dashboard_page.seo_title|default:dashboard_page.title }}</title>
+<meta content="{{ dashboard_page.seo_description }}" name="description"/>
+<meta content="#16222B" name="theme-color"/>
+<link href="{% static 'images/mark.png' %}" rel="icon"/>
+<link href="{% static 'css/styles.css' %}?v=20261216-4" rel="stylesheet"/>
+<meta content="{{ dashboard_page.seo_title|default:dashboard_page.title }}" property="og:title"/>
+<meta content="{{ dashboard_page.seo_description }}" property="og:description"/>
+<meta content="website" property="og:type"/>
+<meta content="ru_RU" property="og:locale"/>
+{% if og_image_url %}<meta content="{{ og_image_url }}" property="og:image"/>{% endif %}
+<link href="{% static 'css/refinement.css' %}?v=20261216-4" rel="stylesheet"/>{% endblock %}
+{% block body %}<header class="header">
+<div class="container">
+<a class="brand" href="/">
+<img alt="БЮРО путешествий" class="logo-white" decoding="async" height="650" src="{% static 'images/logo-white.png' %}" width="1095"/>
+<img alt="БЮРО путешествий" class="logo-color" decoding="async" height="650" src="{% static 'images/logo-color.png' %}" width="1095"/>
+</a>
+<nav aria-label="Основная навигация" class="nav">
+<a class="{% if dashboard_page.path == '/bureau/' %}active{% endif %}"{% if dashboard_page.path == '/bureau/' %} aria-current="page"{% endif %} href="/bureau/">БЮРО</a>
+<a class="{% if dashboard_page.path == '/ossetia/' %}active{% endif %}"{% if dashboard_page.path == '/ossetia/' %} aria-current="page"{% endif %} href="/ossetia/">Об Осетии</a>
+<a class="{% if dashboard_page.path == '/dmc-mice/' %}active{% endif %}"{% if dashboard_page.path == '/dmc-mice/' %} aria-current="page"{% endif %} href="/dmc-mice/">DMC и MICE</a>
+<a class="{% if dashboard_page.path == '/programs/' %}active{% endif %}"{% if dashboard_page.path == '/programs/' %} aria-current="page"{% endif %} href="/programs/">Программы</a>
+<a class="{% if dashboard_page.path == '/exclusive/' %}active{% endif %}"{% if dashboard_page.path == '/exclusive/' %} aria-current="page"{% endif %} href="/exclusive/">Эксклюзив</a>
+<a class="{% if dashboard_page.path == '/contacts/' %}active{% endif %}"{% if dashboard_page.path == '/contacts/' %} aria-current="page"{% endif %} href="/contacts/">Контакты</a>
+</nav>
+<a class="btn header-cta"{% if page_name == 'dmc-mice' %} data-format="DMC / MICE"{% elif page_name == 'exclusive' %} data-format="Эксклюзив"{% endif %} data-open-form="" href="#">Подобрать программу</a>
+<button aria-controls="mobile-navigation" aria-expanded="false" aria-label="Открыть меню" class="menu-toggle" data-menu="" type="button"><span></span></button>
+</div>
+</header>
+<div aria-hidden="true" aria-label="Меню сайта" aria-modal="true" class="mobile-menu" id="mobile-navigation" inert role="dialog">
+<button aria-label="Закрыть меню" class="close-mobile" data-menu="" type="button">×</button>
+<nav>
+<a href="/bureau/">БЮРО</a>
+<a href="/ossetia/">Об Осетии</a>
+<a href="/dmc-mice/">DMC и MICE</a>
+<a href="/programs/">Программы</a>
+<a href="/exclusive/">Эксклюзив</a>
+<a href="/contacts/">Контакты</a>
+</nav>
+<div class="mobile-contact">+7 (928) 938-40-04<br/>info@bp15.ru<br/>Владикавказ, проспект Коста, 93</div>
+</div>
+<main id="main-content">
+{% for section in public_sections %}
+  {% if section.obj.section_type == 'contacts_form' %}
+    {% include 'website/includes/contact_form.html' with section=section %}
+  {% else %}
+    {% include section.preview_template %}
+  {% endif %}
+{% endfor %}
+</main>{% include 'website/includes/footer.html' %}{% include 'website/includes/modal.html' %}<script defer="" src="{% static 'js/site.js' %}?v=20261216-4"></script>{% endblock %}

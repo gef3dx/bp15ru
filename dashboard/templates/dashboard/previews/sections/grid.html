@@ -136,11 +136,11 @@
       <div data-tabs="">
         <div aria-label="Объекты размещения" class="tabs" role="tablist">
           {% for group in hotel_groups %}
-            <button aria-selected="{% if forloop.first %}true{% else %}false{% endif %}" class="tab{% if forloop.first %} active{% endif %}" id="pv-hotel-tab-{{ forloop.counter }}" role="tab" type="button">{{ group.grouper|default:"Отели" }}</button>
+            <button aria-controls="hotel-panel-{{ section.obj.id }}-{{ forloop.counter }}" aria-selected="{% if forloop.first %}true{% else %}false{% endif %}" class="tab{% if forloop.first %} active{% endif %}" data-target="hotel-panel-{{ section.obj.id }}-{{ forloop.counter }}" id="hotel-tab-{{ section.obj.id }}-{{ forloop.counter }}" role="tab" type="button">{{ group.grouper|default:"Отели" }}</button>
           {% endfor %}
         </div>
         {% for group in hotel_groups %}
-          <div aria-labelledby="pv-hotel-tab-{{ forloop.counter }}" class="tab-panel active" id="pv-hotel-group-{{ forloop.counter }}" role="tabpanel">
+          <div aria-labelledby="hotel-tab-{{ section.obj.id }}-{{ forloop.counter }}" class="tab-panel{% if forloop.first %} active{% endif %}" id="hotel-panel-{{ section.obj.id }}-{{ forloop.counter }}" role="tabpanel">
             <div class="grid-4">
               {% for card in group.list %}{% include 'dashboard/previews/card.html' with card=card %}{% endfor %}
             </div>
@@ -197,8 +197,7 @@
       <div class="grid-2">
         {% for group in service_groups %}
           <article class="dark-panel reveal{% if not forloop.first %} delay-1{% endif %}"{% if forloop.counter == 2 %} style="background:var(--green)"{% endif %}>
-            <div class="eyebrow light">{{ group.grouper|default:"Сервис" }}</div>
-            <h2 style="font-size:42px">{% if forloop.counter == 1 %}Сценарий и подготовка{% elif forloop.counter == 2 %}Координация на месте{% else %}{{ group.grouper }}{% endif %}</h2>
+            <h2 style="font-size:42px">{{ group.grouper|default:"Сервис" }}</h2>
             <div class="grid-2" style="margin-top:34px">
               {% for card in group.list %}{% include 'dashboard/previews/card.html' with card=card %}{% endfor %}
             </div>
@@ -235,16 +234,16 @@
         {% if e.subtitle %}<p>{{ e.subtitle }}</p>{% endif %}
       </div>
       <div class="tabs reveal">
-        <button class="tab active" type="button">Все</button>
-        <button class="tab" type="button">1–2 дня</button>
-        <button class="tab" type="button">3–7 дней</button>
-        <button class="tab" type="button">Культура</button>
-        <button class="tab" type="button">Гастрономия</button>
-        <button class="tab" type="button">Активный отдых</button>
-        <button class="tab" type="button">Бизнес</button>
-        <button class="tab" type="button">Специальные</button>
+        <button aria-pressed="true" class="tab active" data-filter="all" type="button">Все</button>
+        <button aria-pressed="false" class="tab" data-filter="short" type="button">1–2 дня</button>
+        <button aria-pressed="false" class="tab" data-filter="long" type="button">3–7 дней</button>
+        <button aria-pressed="false" class="tab" data-filter="culture" type="button">Культура</button>
+        <button aria-pressed="false" class="tab" data-filter="gastro" type="button">Гастрономия</button>
+        <button aria-pressed="false" class="tab" data-filter="active" type="button">Активный отдых</button>
+        <button aria-pressed="false" class="tab" data-filter="business" type="button">Бизнес</button>
+        <button aria-pressed="false" class="tab" data-filter="special" type="button">Специальные</button>
       </div>
-      <div class="filter-grid" id="pv-program-list">
+      <div class="filter-grid" data-visible-count="{{ section.cards|length }}" id="program-list-{{ section.obj.id }}">
         {% for card in section.cards %}{% include 'dashboard/previews/card.html' with card=card %}{% endfor %}
       </div>
     </div>

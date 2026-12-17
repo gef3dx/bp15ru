@@ -105,6 +105,105 @@ class PagesTests(SimpleTestCase):
         self.assertIn('data-consent-submit', contacts)
         self.assertIn("Политикой обработки персональных данных", contacts)
 
+class PublicContentFromDashboardTests(TestCase):
+    def test_public_home_blocks_are_rendered_from_dashboard_content(self):
+        from dashboard.models import Card, Page, Section, Status
+
+        page = Page.objects.create(
+            title="Главная из админки", slug="home", path="/",
+            status=Status.PUBLISHED, is_visible=True,
+            seo_title="SEO из админки", seo_description="Описание из админки",
+        )
+        hero = Section.objects.create(
+            page=page, section_type="home_hero", order=0, status=Status.PUBLISHED, is_visible=True,
+            eyebrow="Надзаголовок из админки",
+            title="Заголовок hero из админки",
+            subtitle="Подзаголовок hero из админки",
+            cta_label="Кнопка из админки", cta_url="#",
+            secondary_cta_label="Вторая кнопка", secondary_cta_url="/programs/",
+            background_image_path="images/hero-home.ed0604ec69.webp",
+        )
+        Card.objects.create(
+            section=hero, card_type="home_hero_card", order=0,
+            title="показателей", value="99", label="тестовых показателей",
+            status=Status.PUBLISHED, is_visible=True,
+        )
+        trust = Section.objects.create(
+            page=page, section_type="home_trust", order=1, status=Status.PUBLISHED, is_visible=True,
+            eyebrow="Eyebrow доверия", title="Заголовок доверия из админки",
+        )
+        Card.objects.create(
+            section=trust, card_type="home_trust_card", order=0,
+            title="Причина из админки", text="Текст причины из админки", value="01",
+            status=Status.PUBLISHED, is_visible=True,
+        )
+        Card.objects.create(
+            section=trust, card_type="home_trust_card", order=1,
+            title="Черновик карточки", text="Не должен показываться",
+            status=Status.DRAFT, is_visible=True,
+        )
+        Card.objects.create(
+            section=trust, card_type="home_trust_card", order=2,
+            title="Скрытая карточка", text="Не должна показываться",
+            status=Status.PUBLISHED, is_visible=False,
+        )
+
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, 200)
+        html = response.content.decode()
+        self.assertIn("Заголовок hero из админки", html)
+        self.assertIn("Подзаголовок hero из админки", html)
+        self.assertIn("Кнопка из админки", html)
+        self.assertIn("Причина из админки", html)
+        self.assertIn("Текст причины из админки", html)
+        self.assertIn("тестовых показателей", html)
+        self.assertNotIn("Осетия с теми, кто здесь дома.", html)
+        self.assertNotIn("Черновик карточки", html)
+        self.assertNotIn("Скрытая карточка", html)
+        self.assertIn('id="cookie-notice"', html)
+        self.assertIn('name="trip-request"', html)
+
+        hero.title = "Новый заголовок hero"
+        hero.save()
+        response = self.client.get("/")
+        self.assertIn("Новый заголовок hero", response.content.decode())
+        self.assertNotIn("Заголовок hero из админки", response.content.decode())
+
+        trust.status = Status.DRAFT
+        trust.save(update_fields=["status"])
+        html = self.client.get("/").content.decode()
+        self.assertNotIn("Причина из админки", html)
+
+        # Unpublished page falls back to the static template.
+        page.status = Status.DRAFT
+        page.save(update_fields=["status"])
+        html = self.client.get("/").content.decode()
+        self.assertIn("Осетия с теми, кто здесь дома.", html)
+
+    def test_contacts_form_block_renders_real_form_from_dashboard(self):
+        from dashboard.models import Page, Section, Status
+
+        page = Page.objects.create(
+            title="Контакты из админки", slug="contacts", path="/contacts/",
+            status=Status.PUBLISHED, is_visible=True,
+            seo_title="SEO", seo_description="Описание",
+        )
+        Section.objects.create(
+            page=page, section_type="contacts_form", order=0,
+            status=Status.PUBLISHED, is_visible=True,
+            eyebrow="Запрос из админки", title="Форма из админки",
+        )
+        response = self.client.get("/contacts/")
+        self.assertEqual(response.status_code, 200)
+        html = response.content.decode()
+        self.assertIn("Форма из админки", html)
+        self.assertIn("Запрос из админки", html)
+        self.assertIn('name="contact-request"', html)
+        self.assertIn('data-django-form', html)
+        self.assertIn('data-consent-submit', html)
+        self.assertIn('href="/privacy/"', html)
+
+
 class PrivacyPageContentTests(TestCase):
     def test_privacy_page_uses_published_dashboard_content(self):
         from dashboard.models import Card, Page, Section, Status

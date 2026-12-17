@@ -143,12 +143,15 @@ def _card_payload(card):
     }
 
 
-def _section_payload(item):
+def _section_payload(item, public_only=False):
     section = item["section"]
     placement = item["placement"]
     effective = item["effective"]
     section_type = get_section_type(section.section_type)
-    cards = list(section.cards.select_related("image").order_by("order", "id"))
+    cards_query = section.cards.select_related("image").order_by("order", "id")
+    if public_only:
+        cards_query = cards_query.filter(status=Status.PUBLISHED, is_visible=True)
+    cards = list(cards_query)
     grid_class = {
         4: "grid-4",
         5: "grid-5",

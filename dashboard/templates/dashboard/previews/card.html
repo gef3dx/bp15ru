@@ -113,11 +113,11 @@
       <div class="meta">{% if card.obj.duration %}{{ card.obj.duration }}{% if card.obj.category %} · {% endif %}{% endif %}{{ card.obj.category }}</div>
       <h3>{{ card.obj.title }}</h3>
       <p>{{ card.obj.text }}</p>
-      {% if card.obj.link_url %}<a class="link-arrow" href="{{ card.obj.link_url }}"{% if card.obj.link_url == '#' %} data-open-form=""{% endif %}>{{ card.obj.link_label|default:'Подробнее' }}</a>{% endif %}
+      {% if card.obj.link_url %}<a class="link-arrow" href="{{ card.obj.link_url }}"{% if card.obj.link_url == '#' %} data-open-form="" data-program="{{ card.obj.title }}"{% endif %}>{{ card.obj.link_label|default:'Подробнее' }}</a>{% endif %}
     </div>
   </article>
 {% elif card.obj.card_type == 'program_example_card' %}
-  <article class="sample-program" id="pv-sample-{{ card.obj.order }}" data-pv-card-type="{{ card.obj.card_type }}" data-pv-state="{% if not card.is_visible %}hidden {% endif %}{% if card.status == 'draft' %}draft{% endif %}">
+  <article class="sample-program" id="sample-{{ card.obj.order|add:1 }}" data-pv-card-type="{{ card.obj.card_type }}" data-pv-state="{% if not card.is_visible %}hidden {% endif %}{% if card.status == 'draft' %}draft{% endif %}">
     <div class="sample-image">
       {% if card.image_url %}<img alt="{{ card.obj.image_alt|default:card.obj.title }}" loading="lazy" src="{{ card.image_url }}">{% endif %}
     </div>

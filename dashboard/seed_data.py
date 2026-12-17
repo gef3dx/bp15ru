@@ -663,6 +663,8 @@ SECTIONS = [
         "page_slug": "programs", "section_type": "programs_examples", "order": 2,
         "eyebrow": "Примеры программ",
         "title": "Четыре сценария, которые можно перестроить под Вас.",
+        "cta_label": "Запросить программу под задачу",
+        "cta_url": "#",
         "anchor": "samples",
         "cards": [
             {

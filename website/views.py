@@ -18,13 +18,58 @@ logger = logging.getLogger(__name__)
 def wants_json(request):
     return "application/json" in request.headers.get("Accept", "")
 
+def _public_dashboard_page(page_name):
+    """Published Dashboard content for a public page, or None for fallback."""
+    try:
+        from dashboard.models import Page as ContentPage, Status
+        from dashboard.services import page_section_items
+        from dashboard.views import _section_payload, _static_or_url
+        from django.templatetags.static import static
+
+        page_obj = ContentPage.objects.filter(
+            slug=page_name, status=Status.PUBLISHED, is_visible=True,
+        ).first()
+        if page_obj is None:
+            return None
+        items = []
+        for item in page_section_items(page_obj):
+            section = item["section"]
+            if section.status != Status.PUBLISHED or not section.is_visible:
+                continue
+            if item["kind"] == "shared":
+                placement = item["placement"]
+                if placement.status != Status.PUBLISHED or not placement.is_visible:
+                    continue
+            items.append(item)
+        if not items:
+            return None
+        if page_obj.og_image and page_obj.og_image.file:
+            og_image_url = page_obj.og_image.file.url
+        elif page_obj.og_image_path:
+            og_image_url = _static_or_url(page_obj.og_image_path)
+        else:
+            og_image_url = static("images/hero-home.ed0604ec69.webp")
+        return {
+            "dashboard_page": page_obj,
+            "public_sections": [_section_payload(item, public_only=True) for item in items],
+            "og_image_url": og_image_url,
+        }
+    except Exception:
+        return None
+
+
 @require_http_methods(["GET", "HEAD"])
 @never_cache
 def page(request, page_name="home"):
-    return render(request, f"website/pages/{page_name}.html", {
+    context = {
         "page_name": page_name, "source_page": request.path,
         "modal_number": 2 if page_name == "contacts" else 1,
-    })
+    }
+    dynamic = _public_dashboard_page(page_name)
+    if dynamic is not None:
+        context.update(dynamic)
+        return render(request, "website/dynamic_page.html", context)
+    return render(request, f"website/pages/{page_name}.html", context)
 
 @require_http_methods(["GET", "HEAD"])
 @never_cache
