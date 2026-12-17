@@ -42,7 +42,7 @@
       <label for="contact-request-1-captcha">Защита от спама</label>
       <div class="captcha-box">
         {% if captcha_image %}<img class="captcha-image" src="{{ captcha_image }}" alt="Защитный код" width="190" height="64"/>{% endif %}
-        <input autocomplete="off" id="contact-request-1-captcha" maxlength="10" name="captcha" required="" type="text" placeholder="Введите код с картинки"/>
+        <input autocomplete="off" id="contact-request-1-captcha" maxlength="10" name="captcha" required="" type="text" placeholder="Введите код"/>
       </div>
       <input name="captcha_token" type="hidden" value="{{ captcha_token }}"/>
     </div>

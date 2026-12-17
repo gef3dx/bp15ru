@@ -6,7 +6,6 @@
     <button aria-label="Закрыть" class="modal-close" data-close-form="" type="button">×</button>
     <div class="eyebrow">Начнем с нескольких деталей</div>
     <h2 id="request-title">Подобрать программу</h2>
-    <p>Расскажите о поездке — мы свяжемся с Вами и предложим формат под даты, состав группы и желаемый ритм.</p>
     <form accept-charset="UTF-8" action="{% url 'website:inquiry_submit' %}" data-django-form="" method="POST" name="trip-request">
       {% csrf_token %}
       <input type="hidden" name="submission-token" value="{{ submission_token }}"/>
@@ -51,7 +50,7 @@
           <label for="trip-request-{{ modal_number }}-captcha">Защита от спама</label>
           <div class="captcha-box">
             {% if captcha_image %}<img class="captcha-image" src="{{ captcha_image }}" alt="Защитный код" width="190" height="64"/>{% endif %}
-            <input autocomplete="off" id="trip-request-{{ modal_number }}-captcha" maxlength="10" name="captcha" required="" type="text" placeholder="Введите код с картинки"/>
+            <input autocomplete="off" id="trip-request-{{ modal_number }}-captcha" maxlength="10" name="captcha" required="" type="text" placeholder="Введите код"/>
           </div>
           <input name="captcha_token" type="hidden" value="{{ captcha_token }}"/>
         </div>
