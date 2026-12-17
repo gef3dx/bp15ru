@@ -1,0 +1,23 @@
+{% extends "admin/base.html" %}
+{% load static %}
+
+{% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | {{ site_title|default:_('Django site admin') }}{% endblock %}
+
+{% block branding %}
+<div id="site-name">
+  <a href="{% url 'admin:index' %}" aria-label="{{ site_header|default:'БЮРО путешествий' }}">
+    <img src="{% static 'images/logo-white.png' %}" alt="{{ site_header|default:'БЮРО путешествий' }}"
+         style="height:38px;width:auto;max-width:190px;object-fit:contain;display:block">
+  </a>
+</div>
+{% endblock %}
+
+{% block extrastyle %}
+  {{ block.super }}
+  <style>
+    #header { align-items: center; min-height: 56px; padding-top: 8px; padding-bottom: 8px; }
+    #branding { display: flex; align-items: center; }
+    #branding h1 { margin: 0; }
+    .login #header { padding: 10px 24px; }
+  </style>
+{% endblock %}
