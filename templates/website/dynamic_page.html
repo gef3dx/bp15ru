@@ -5,13 +5,13 @@
 <meta content="{{ dashboard_page.seo_description }}" name="description"/>
 <meta content="#16222B" name="theme-color"/>
 <link href="{% static 'images/mark.png' %}" rel="icon"/>
-<link href="{% static 'css/styles.css' %}?v=20261216-4" rel="stylesheet"/>
+<link href="{% static 'css/styles.css' %}?v=20261216-5" rel="stylesheet"/>
 <meta content="{{ dashboard_page.seo_title|default:dashboard_page.title }}" property="og:title"/>
 <meta content="{{ dashboard_page.seo_description }}" property="og:description"/>
 <meta content="website" property="og:type"/>
 <meta content="ru_RU" property="og:locale"/>
 {% if og_image_url %}<meta content="{{ og_image_url }}" property="og:image"/>{% endif %}
-<link href="{% static 'css/refinement.css' %}?v=20261216-4" rel="stylesheet"/>{% endblock %}
+<link href="{% static 'css/refinement.css' %}?v=20261216-5" rel="stylesheet"/>{% endblock %}
 {% block body %}<header class="header">
 <div class="container">
 <a class="brand" href="/">
@@ -48,4 +48,4 @@
     {% include section.preview_template %}
   {% endif %}
 {% endfor %}
-</main>{% include 'website/includes/footer.html' %}{% include 'website/includes/modal.html' %}<script defer="" src="{% static 'js/site.js' %}?v=20261216-4"></script>{% endblock %}
+</main>{% include 'website/includes/footer.html' %}{% include 'website/includes/modal.html' %}<script defer="" src="{% static 'js/site.js' %}?v=20261216-5"></script>{% endblock %}

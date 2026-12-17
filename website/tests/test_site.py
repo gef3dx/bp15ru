@@ -12,6 +12,7 @@ from django.core import mail, signing
 from django.test import Client, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
+from website.captcha import make_captcha
 from website.constants import PAGE_PATHS, TOKEN_SALT
 from website.forms import InquiryForm
 from website.models import Inquiry, SubmissionRateBucket
@@ -34,10 +35,12 @@ def token():
     return signing.dumps(str(uuid.uuid4()), salt=TOKEN_SALT)
 
 def payload(**changes):
+    captcha = make_captcha()
     data = {"form-name": "trip-request", "source-page": "/", "submission-token": token(),
             "bot-field": "", "name": "Тестовый посетитель", "phone": "+7 (900) 000-00-00",
             "email": "visitor@example.test", "format": "Индивидуальная поездка", "dates": "12–15 сентября",
-            "guests": "3", "comment": "Тестовая заявка, без отправки реальной почты.", "program": "", "consent": "yes"}
+            "guests": "3", "comment": "Тестовая заявка, без отправки реальной почты.", "program": "", "consent": "yes",
+            "captcha_token": captcha["token"], "captcha": captcha["answer"]}
     data.update(changes);return data
 
 class PagesTests(SimpleTestCase):
@@ -52,7 +55,10 @@ class PagesTests(SimpleTestCase):
                 self.assertIn('name="csrfmiddlewaretoken"', html)
                 parser = TextParser(); parser.feed(html)
                 name = "home" if path == "/" else path.strip("/")
-                self.assertEqual(norm(" ".join(parser.parts)), norm(originals[name]))
+                rendered = norm(" ".join(parser.parts))
+                # Captcha question is generated randomly on each render.
+                rendered = norm(re.sub(r"Защита от спама:\s*\d+\s*[+−-]\s*\d+\s*=\s*\?", "", rendered))
+                self.assertEqual(rendered, norm(originals[name]))
                 self.assertIn("no-store", response.headers.get("Cache-Control", ""))
 
     def test_legacy_and_slash_redirects(self):
@@ -96,6 +102,9 @@ class PagesTests(SimpleTestCase):
         self.assertIn('name="trip-request"', home)
         self.assertNotIn("<!--<div aria-hidden=\"true\" aria-labelledby=\"request-title\"", home)
         self.assertIn('data-consent-submit', home)
+        self.assertIn('name="captcha"', home)
+        self.assertIn('name="captcha_token"', home)
+        self.assertIn("Защита от спама", home)
         self.assertIn("Политикой обработки персональных данных", home)
         self.assertIn('href="/privacy/"', home)
 
@@ -103,6 +112,9 @@ class PagesTests(SimpleTestCase):
         self.assertIn('name="contact-request"', contacts)
         self.assertNotIn("<!--<form", contacts)
         self.assertIn('data-consent-submit', contacts)
+        self.assertIn('name="captcha"', contacts)
+        self.assertIn('name="captcha_token"', contacts)
+        self.assertIn("Защита от спама", contacts)
         self.assertIn("Политикой обработки персональных данных", contacts)
 
 class PublicContentFromDashboardTests(TestCase):
@@ -338,6 +350,36 @@ class InquiryTests(TestCase):
         self.assertIn("manager@bp15.ru", sent.to)
         self.assertIn("новая заявка", sent.subject.lower())
         self.assertIn(data["name"], sent.body)
+
+    def test_captcha_blocks_missing_and_wrong_answer(self):
+        from website.models import Inquiry
+
+        missing = payload(**{"captcha": ""})
+        response = self.client.post(reverse("website:inquiry_submit"), missing, HTTP_ACCEPT="application/json")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("captcha", response.json()["errors"])
+        self.assertEqual(Inquiry.objects.count(), 0)
+
+        wrong = make_captcha()
+        bad_answer = "999" if wrong["answer"] != "999" else "998"
+        response = self.client.post(
+            reverse("website:inquiry_submit"),
+            payload(**{"captcha_token": wrong["token"], "captcha": bad_answer}),
+            HTTP_ACCEPT="application/json",
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("captcha", response.json()["errors"])
+        self.assertEqual(Inquiry.objects.count(), 0)
+
+        bad_token = self.client.post(
+            reverse("website:inquiry_submit"),
+            payload(**{"captcha_token": "broken-token", "captcha": "5"}),
+            HTTP_ACCEPT="application/json",
+        )
+        self.assertEqual(bad_token.status_code, 400)
+        self.assertIn("captcha", bad_token.json()["errors"])
+        self.assertEqual(Inquiry.objects.count(), 0)
+
 
     def test_save_trip(self):
         response = self.post()

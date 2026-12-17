@@ -1463,6 +1463,8 @@ class InquiryDashboardTests(TestCase):
         self.client = Client()
 
     def submit_site_request(self, **overrides):
+        from website.captcha import make_captcha
+        captcha = make_captcha()
         payload = {
             "form-name": "trip-request",
             "source-page": "/",
@@ -1477,6 +1479,8 @@ class InquiryDashboardTests(TestCase):
             "comment": "Хотим в горы и к башням.",
             "program": "",
             "consent": "yes",
+            "captcha_token": captcha["token"],
+            "captcha": captcha["answer"],
         }
         payload.update(overrides)
         response = self.client.post(

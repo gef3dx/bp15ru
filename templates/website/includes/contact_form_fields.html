@@ -38,6 +38,11 @@
       <label for="contact-request-1-comment">Комментарий</label>
       <textarea id="contact-request-1-comment" maxlength="4000" name="comment"></textarea>
     </div>
+    <div class="field full captcha-field">
+      <label for="contact-request-1-captcha">Защита от спама: <span class="captcha-question">{{ captcha_question }}</span></label>
+      <input autocomplete="off" id="contact-request-1-captcha" inputmode="numeric" maxlength="10" name="captcha" required="" type="text" placeholder="Введите ответ цифрами"/>
+      <input name="captcha_token" type="hidden" value="{{ captcha_token }}"/>
+    </div>
   </div>
   <label class="consent">
     <input name="consent" required="" type="checkbox" value="yes"/>

@@ -2,6 +2,7 @@ import re
 import uuid
 from django import forms
 from django.core import signing
+from .captcha import verify_captcha
 from .constants import CONTACT_FORMATS, FORM_NAMES, PAGE_PATHS, TOKEN_MAX_AGE, TOKEN_SALT, TRIP_FORMATS
 
 class InquiryForm(forms.Form):
@@ -18,6 +19,8 @@ class InquiryForm(forms.Form):
     guests = forms.IntegerField(label="Количество человек", min_value=1, max_value=10000, required=False)
     comment = forms.CharField(label="Комментарий", max_length=4000, required=False, widget=forms.Textarea)
     consent = forms.BooleanField(label="Согласен(на) на обработку персональных данных", required=True)
+    captcha_token = forms.CharField(max_length=500, widget=forms.HiddenInput)
+    captcha = forms.CharField(label="Защита от спама", max_length=10)
 
     def clean_phone(self):
         value = self.cleaned_data["phone"].strip()
@@ -53,6 +56,14 @@ class InquiryForm(forms.Form):
 
     def clean(self):
         data = super().clean()
+        if not self.has_error("captcha"):
+            answer = self.data.get("captcha")
+            token = self.data.get("captcha_token") or data.get("captcha_token")
+            if token:
+                if not verify_captcha(token, answer):
+                    self.add_error("captcha", "Неверный ответ на защитный вопрос. Попробуйте ещё раз.")
+            else:
+                self.add_error("captcha", "Проверка не пройдена. Обновите страницу и попробуйте снова.")
         allowed = CONTACT_FORMATS if data.get("form_name") == "contact-request" else TRIP_FORMATS
         if data.get("format") and data["format"] not in allowed:
             self.add_error("format", "Выберите формат из списка.")

@@ -47,6 +47,11 @@
           <label for="trip-request-{{ modal_number }}-comment">Комментарий</label>
           <textarea id="trip-request-{{ modal_number }}-comment" maxlength="4000" name="comment" placeholder="Что для Вас особенно важно в этой поездке?"></textarea>
         </div>
+        <div class="field full captcha-field">
+          <label for="trip-request-{{ modal_number }}-captcha">Защита от спама: <span class="captcha-question">{{ captcha_question }}</span></label>
+          <input autocomplete="off" id="trip-request-{{ modal_number }}-captcha" inputmode="numeric" maxlength="10" name="captcha" required="" type="text" placeholder="Введите ответ цифрами"/>
+          <input name="captcha_token" type="hidden" value="{{ captcha_token }}"/>
+        </div>
       </div>
       <label class="consent">
         <input name="consent" required="" type="checkbox" value="yes"/>
